@@ -1,6 +1,11 @@
 import { create } from 'zustand';
 import { api } from '@/renderer/lib/api';
-import type { Workspace, OpenWorkspaceResult } from '@/shared/types';
+import type {
+  Workspace,
+  OpenWorkspaceResult,
+  CrudResult,
+  NewRequestInput,
+} from '@/shared/types';
 
 export type WorkspaceStatus = 'idle' | 'loading' | 'loaded' | 'error';
 
@@ -10,12 +15,50 @@ interface WorkspaceState {
   status: WorkspaceStatus;
   workspace: Workspace | null;
   error: ErrorState | null;
+
   init: () => Promise<void>;
   pickAndOpen: () => Promise<void>;
   forget: () => Promise<void>;
+  refresh: () => Promise<void>;
+
+  createProject: (name: string) => Promise<CrudResult>;
+  renameProject: (path: string, newName: string) => Promise<CrudResult>;
+  deleteProject: (path: string) => Promise<CrudResult>;
+
+  createFolder: (parentPath: string, name: string) => Promise<CrudResult>;
+  renameFolder: (path: string, newName: string) => Promise<CrudResult>;
+  deleteFolder: (path: string) => Promise<CrudResult>;
+
+  createRequest: (parentPath: string, input: NewRequestInput) => Promise<CrudResult>;
+  renameRequest: (path: string, newName: string) => Promise<CrudResult>;
+  deleteRequest: (path: string) => Promise<CrudResult>;
 }
 
-export const useWorkspaceStore = create<WorkspaceState>((set) => ({
+type GetState = () => WorkspaceState;
+type SetState = (s: Partial<WorkspaceState>) => void;
+
+const refreshFromCurrent = async (get: GetState): Promise<{ ok: true; workspace: Workspace } | null> => {
+  const current = get().workspace;
+  if (!current) return null;
+  const result = await api.workspace.openByPath(current.path);
+  if (!result.ok) return null;
+  return result;
+};
+
+const withRefresh = async (
+  run: () => Promise<CrudResult>,
+  set: SetState,
+  get: GetState,
+): Promise<CrudResult> => {
+  const result = await run();
+  if (result.ok) {
+    const fresh = await refreshFromCurrent(get);
+    if (fresh) set({ workspace: fresh.workspace });
+  }
+  return result;
+};
+
+export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
   status: 'idle',
   workspace: null,
   error: null,
@@ -53,4 +96,33 @@ export const useWorkspaceStore = create<WorkspaceState>((set) => ({
     await api.workspace.forget();
     set({ status: 'idle', workspace: null, error: null });
   },
+
+  refresh: async () => {
+    const fresh = await refreshFromCurrent(get);
+    if (fresh) set({ workspace: fresh.workspace });
+  },
+
+  createProject: async (name: string): Promise<CrudResult> => {
+    const ws = get().workspace;
+    if (!ws) return { ok: false, kind: 'fs', message: 'No workspace loaded' };
+    return withRefresh(() => api.projects.create(ws.path, name), set, get);
+  },
+  renameProject: (path: string, newName: string): Promise<CrudResult> =>
+    withRefresh(() => api.projects.rename(path, newName), set, get),
+  deleteProject: (path: string): Promise<CrudResult> =>
+    withRefresh(() => api.projects.delete(path), set, get),
+
+  createFolder: (parentPath: string, name: string): Promise<CrudResult> =>
+    withRefresh(() => api.folders.create(parentPath, name), set, get),
+  renameFolder: (path: string, newName: string): Promise<CrudResult> =>
+    withRefresh(() => api.folders.rename(path, newName), set, get),
+  deleteFolder: (path: string): Promise<CrudResult> =>
+    withRefresh(() => api.folders.delete(path), set, get),
+
+  createRequest: (parentPath: string, input: NewRequestInput): Promise<CrudResult> =>
+    withRefresh(() => api.requests.create(parentPath, input), set, get),
+  renameRequest: (path: string, newName: string): Promise<CrudResult> =>
+    withRefresh(() => api.requests.rename(path, newName), set, get),
+  deleteRequest: (path: string): Promise<CrudResult> =>
+    withRefresh(() => api.requests.delete(path), set, get),
 }));

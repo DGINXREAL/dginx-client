@@ -16,7 +16,13 @@ const installApiMock = (overrides: Partial<Window['api']['workspace']> = {}) => 
     ...overrides,
   };
   Object.defineProperty(window, 'api', {
-    value: { ping: vi.fn(), workspace: ws },
+    value: {
+      ping: vi.fn(),
+      workspace: ws,
+      projects: { create: vi.fn(), rename: vi.fn(), delete: vi.fn() },
+      folders:  { create: vi.fn(), rename: vi.fn(), delete: vi.fn() },
+      requests: { create: vi.fn(), rename: vi.fn(), delete: vi.fn() },
+    },
     writable: true,
     configurable: true,
   });
@@ -105,5 +111,90 @@ describe('workspaceStore', () => {
     expect(forget).toHaveBeenCalledTimes(1);
     expect(useWorkspaceStore.getState().status).toBe('idle');
     expect(useWorkspaceStore.getState().workspace).toBeNull();
+  });
+
+  it('createProject calls api.projects.create with workspace path and refreshes', async () => {
+    const initialWs: Workspace = { path: '/ws', name: 'WS', projects: [] };
+    const refreshedWs: Workspace = {
+      path: '/ws',
+      name: 'WS',
+      projects: [{
+        path: '/ws/new', name: 'New', folders: [], requests: [], environments: [],
+      }],
+    };
+    const create = vi.fn().mockResolvedValue({ ok: true, path: '/ws/new' });
+    const openByPath = vi.fn()
+      .mockResolvedValueOnce({ ok: true, workspace: initialWs })
+      .mockResolvedValueOnce({ ok: true, workspace: refreshedWs });
+    Object.defineProperty(window, 'api', {
+      value: {
+        ping: vi.fn(),
+        workspace: {
+          getSavedPath: vi.fn().mockResolvedValue('/ws'),
+          pickAndOpen: vi.fn(),
+          openByPath,
+          forget: vi.fn(),
+        },
+        projects: { create, rename: vi.fn(), delete: vi.fn() },
+        folders:  { create: vi.fn(), rename: vi.fn(), delete: vi.fn() },
+        requests: { create: vi.fn(), rename: vi.fn(), delete: vi.fn() },
+      },
+      writable: true,
+      configurable: true,
+    });
+    const { useWorkspaceStore } = await import('@/renderer/state/workspaceStore');
+    await useWorkspaceStore.getState().init();
+    const r = await useWorkspaceStore.getState().createProject('New');
+    expect(r.ok).toBe(true);
+    expect(create).toHaveBeenCalledWith('/ws', 'New');
+    expect(openByPath).toHaveBeenCalledTimes(2); // init + refresh
+    expect(useWorkspaceStore.getState().workspace?.projects).toHaveLength(1);
+  });
+
+  it('createProject without loaded workspace returns fs error', async () => {
+    Object.defineProperty(window, 'api', {
+      value: {
+        ping: vi.fn(),
+        workspace: { getSavedPath: vi.fn().mockResolvedValue(null), pickAndOpen: vi.fn(), openByPath: vi.fn(), forget: vi.fn() },
+        projects: { create: vi.fn(), rename: vi.fn(), delete: vi.fn() },
+        folders:  { create: vi.fn(), rename: vi.fn(), delete: vi.fn() },
+        requests: { create: vi.fn(), rename: vi.fn(), delete: vi.fn() },
+      },
+      writable: true,
+      configurable: true,
+    });
+    const { useWorkspaceStore } = await import('@/renderer/state/workspaceStore');
+    await useWorkspaceStore.getState().init();
+    const r = await useWorkspaceStore.getState().createProject('X');
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.kind).toBe('fs');
+  });
+
+  it('failed mutations do not refresh the workspace', async () => {
+    const initialWs: Workspace = { path: '/ws', name: 'WS', projects: [] };
+    const create = vi.fn().mockResolvedValue({ ok: false, kind: 'exists', message: 'already there' });
+    const openByPath = vi.fn().mockResolvedValue({ ok: true, workspace: initialWs });
+    Object.defineProperty(window, 'api', {
+      value: {
+        ping: vi.fn(),
+        workspace: {
+          getSavedPath: vi.fn().mockResolvedValue('/ws'),
+          pickAndOpen: vi.fn(),
+          openByPath,
+          forget: vi.fn(),
+        },
+        projects: { create, rename: vi.fn(), delete: vi.fn() },
+        folders:  { create: vi.fn(), rename: vi.fn(), delete: vi.fn() },
+        requests: { create: vi.fn(), rename: vi.fn(), delete: vi.fn() },
+      },
+      writable: true,
+      configurable: true,
+    });
+    const { useWorkspaceStore } = await import('@/renderer/state/workspaceStore');
+    await useWorkspaceStore.getState().init();
+    const r = await useWorkspaceStore.getState().createProject('X');
+    expect(r.ok).toBe(false);
+    // init called openByPath once; no second call from refresh
+    expect(openByPath).toHaveBeenCalledTimes(1);
   });
 });
