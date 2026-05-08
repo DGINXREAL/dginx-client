@@ -1,5 +1,6 @@
 import { Panel, Group as PanelGroup, Separator as PanelResizeHandle } from 'react-resizable-panels';
 import { ThemeToggle } from './ThemeToggle';
+import { Sidebar } from './Sidebar';
 
 export function AppShell() {
   return (
@@ -11,9 +12,9 @@ export function AppShell() {
       <div className="flex-1 overflow-hidden">
         <PanelGroup orientation="horizontal">
           <Panel defaultSize={22} minSize={15}>
-            <aside data-testid="app-sidebar" className="h-full overflow-auto border-r border-border p-3 text-sm text-muted-foreground">
-              Sidebar (placeholder)
-            </aside>
+            <div data-testid="app-sidebar" className="h-full border-r border-border">
+              <Sidebar />
+            </div>
           </Panel>
           <PanelResizeHandle className="w-px bg-border data-[resize-handle-state=hover]:bg-ring" />
           <Panel defaultSize={78}>
