@@ -1,17 +1,19 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-
-vi.mock('react-resizable-panels', () => ({
-  Group: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
-  Panel: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
-  Separator: () => <div />,
-}));
 
 describe('App', () => {
   beforeEach(() => {
     vi.resetModules();
     Object.defineProperty(window, 'api', {
-      value: { ping: vi.fn().mockResolvedValue('pong') },
+      value: {
+        ping: vi.fn().mockResolvedValue('pong'),
+        workspace: {
+          getSavedPath: vi.fn().mockResolvedValue(null),
+          pickAndOpen: vi.fn(),
+          openByPath: vi.fn(),
+          forget: vi.fn(),
+        },
+      },
       writable: true,
       configurable: true,
     });
@@ -23,17 +25,18 @@ describe('App', () => {
     } as unknown as MediaQueryList));
   });
 
-  it('renders the three-pane shell', async () => {
+  it('shows the workspace picker on first launch', async () => {
     const { App } = await import('@/renderer/App');
     render(<App />);
-    expect(screen.getByTestId('app-sidebar')).toBeInTheDocument();
-    expect(screen.getByTestId('app-request')).toBeInTheDocument();
-    expect(screen.getByTestId('app-response')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /choose folder/i })).toBeInTheDocument();
+    });
   });
 
-  it('renders the theme toggle', async () => {
+  it('does not render the AppShell on the picker screen', async () => {
     const { App } = await import('@/renderer/App');
     render(<App />);
-    expect(screen.getByRole('button', { name: /theme/i })).toBeInTheDocument();
+    // We are on picker, not shell.
+    expect(screen.queryByTestId('app-sidebar')).not.toBeInTheDocument();
   });
 });
