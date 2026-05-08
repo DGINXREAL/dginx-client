@@ -1,20 +1,40 @@
-import type { Workspace, OpenWorkspaceResult } from './types';
+import type {
+  Workspace,
+  OpenWorkspaceResult,
+  CrudResult,
+  NewRequestInput,
+} from './types';
 
 export interface DginxApi {
   ping: () => Promise<'pong'>;
+
   workspace: {
-    /** Return the saved workspace path from settings, or null if unset */
     getSavedPath: () => Promise<string | null>;
-    /** Show a folder-picker dialog and open or initialize the chosen folder */
     pickAndOpen: () => Promise<OpenWorkspaceResult>;
-    /** Open a workspace by absolute path (used on startup if savedPath exists) */
     openByPath: (path: string) => Promise<OpenWorkspaceResult>;
-    /** Forget the saved workspace (e.g. user wants to switch) */
     forget: () => Promise<void>;
+  };
+
+  projects: {
+    create: (workspacePath: string, name: string) => Promise<CrudResult>;
+    rename: (path: string, newName: string) => Promise<CrudResult>;
+    delete: (path: string) => Promise<CrudResult>;
+  };
+
+  folders: {
+    create: (parentPath: string, name: string) => Promise<CrudResult>;
+    rename: (path: string, newName: string) => Promise<CrudResult>;
+    delete: (path: string) => Promise<CrudResult>;
+  };
+
+  requests: {
+    create: (parentPath: string, input: NewRequestInput) => Promise<CrudResult>;
+    rename: (path: string, newName: string) => Promise<CrudResult>;
+    delete: (path: string) => Promise<CrudResult>;
   };
 }
 
-export type { Workspace, OpenWorkspaceResult };
+export type { Workspace, OpenWorkspaceResult, CrudResult, NewRequestInput };
 
 declare global {
   interface Window {
