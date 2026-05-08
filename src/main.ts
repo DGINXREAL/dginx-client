@@ -1,6 +1,7 @@
-import { app, BrowserWindow, ipcMain } from 'electron';
+import { app, BrowserWindow } from 'electron';
 import path from 'node:path';
 import started from 'electron-squirrel-startup';
+import { registerAll } from './main/ipc';
 
 if (started) {
   app.quit();
@@ -31,7 +32,7 @@ const createWindow = () => {
   }
 };
 
-ipcMain.handle('ping', () => 'pong');
+registerAll();
 
 app.on('ready', createWindow);
 
