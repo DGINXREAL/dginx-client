@@ -52,3 +52,20 @@ export interface Workspace {
 export type OpenWorkspaceResult =
   | { ok: true; workspace: Workspace }
   | { ok: false; kind: 'cancelled' | 'not-empty' | 'not-found' | 'invalid' | 'permission'; message: string };
+
+export type CrudErrorKind =
+  | 'invalid-name'
+  | 'exists'
+  | 'not-found'
+  | 'permission'
+  | 'fs';
+
+export type CrudResult =
+  | { ok: true; path: string }
+  | { ok: false; kind: CrudErrorKind; message: string };
+
+export interface NewRequestInput {
+  name: string;
+  type: RequestType;
+  method?: HttpMethod;
+}
