@@ -29,6 +29,8 @@ const makeWorkspace = (): Workspace => ({
   ],
 });
 
+const mockedResult = { ok: false as const, kind: 'fs' as const, message: 'mocked' };
+
 const installStore = async (workspace: Workspace | null) => {
   vi.doMock('@/renderer/state/workspaceStore', () => ({
     useWorkspaceStore: ((selector: (s: unknown) => unknown) => selector({
@@ -38,6 +40,16 @@ const installStore = async (workspace: Workspace | null) => {
       init: vi.fn(),
       pickAndOpen: vi.fn(),
       forget: vi.fn(),
+      refresh: vi.fn(),
+      createProject: vi.fn().mockResolvedValue(mockedResult),
+      renameProject: vi.fn().mockResolvedValue(mockedResult),
+      deleteProject: vi.fn().mockResolvedValue(mockedResult),
+      createFolder: vi.fn().mockResolvedValue(mockedResult),
+      renameFolder: vi.fn().mockResolvedValue(mockedResult),
+      deleteFolder: vi.fn().mockResolvedValue(mockedResult),
+      createRequest: vi.fn().mockResolvedValue(mockedResult),
+      renameRequest: vi.fn().mockResolvedValue(mockedResult),
+      deleteRequest: vi.fn().mockResolvedValue(mockedResult),
     })) as unknown,
   }));
 };
@@ -89,5 +101,12 @@ describe('Sidebar', () => {
     const { Sidebar } = await import('@/renderer/components/Sidebar');
     render(<Sidebar />);
     expect(screen.getAllByText('POST').length).toBeGreaterThanOrEqual(1);
+  });
+
+  it('renders the New project button in the sidebar header', async () => {
+    await installStore(makeWorkspace());
+    const { Sidebar } = await import('@/renderer/components/Sidebar');
+    render(<Sidebar />);
+    expect(screen.getByRole('button', { name: /new project/i })).toBeInTheDocument();
   });
 });

@@ -1,6 +1,11 @@
-import { useState } from 'react';
-import { ChevronDown, ChevronRight, Folder as FolderIcon, Globe } from 'lucide-react';
+import { useState, useRef, useEffect, type ReactNode } from 'react';
+import { ChevronDown, ChevronRight, Folder as FolderIcon, Globe, MoreHorizontal, Plus, FolderPlus, FileText, Pencil, Trash2 } from 'lucide-react';
 import type { Folder, RequestRef } from '@/shared/types';
+import { useWorkspaceStore } from '@/renderer/state/workspaceStore';
+import { DropdownMenu, DropdownMenuItem } from './ui/DropdownMenu';
+import { NewFolderDialog } from './dialogs/NewFolderDialog';
+import { NewRequestDialog } from './dialogs/NewRequestDialog';
+import { ConfirmDeleteDialog } from './dialogs/ConfirmDeleteDialog';
 
 const methodColor: Record<string, string> = {
   GET: 'text-emerald-500',
@@ -12,31 +17,133 @@ const methodColor: Record<string, string> = {
   OPTIONS: 'text-muted-foreground',
 };
 
+function InlineNameEditor({ initial, onSubmit, onCancel }: { initial: string; onSubmit: (v: string) => void; onCancel: () => void }) {
+  const [value, setValue] = useState(initial);
+  const inputRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    inputRef.current?.focus();
+    inputRef.current?.select();
+  }, []);
+  return (
+    <input
+      ref={inputRef}
+      value={value}
+      onChange={(e) => setValue(e.target.value)}
+      onClick={(e) => e.stopPropagation()}
+      onBlur={() => onSubmit(value.trim() || initial)}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') { e.preventDefault(); onSubmit(value.trim() || initial); }
+        if (e.key === 'Escape') { e.preventDefault(); onCancel(); }
+      }}
+      className="h-5 w-full rounded border border-border bg-background px-1 text-sm"
+    />
+  );
+}
+
+function HoverActions({ children }: { children: ReactNode }) {
+  return (
+    <span className="ml-auto flex items-center gap-0.5 opacity-0 group-hover:opacity-100">
+      {children}
+    </span>
+  );
+}
+
+function IconBtn({ onClick, label, children }: { onClick: () => void; label: string; children: ReactNode }) {
+  return (
+    <button
+      type="button"
+      onClick={(e) => { e.stopPropagation(); onClick(); }}
+      aria-label={label}
+      className="rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
+    >
+      {children}
+    </button>
+  );
+}
+
 export function RequestNode({ req }: { req: RequestRef }) {
+  const renameRequest = useWorkspaceStore((s) => s.renameRequest);
+  const deleteRequest = useWorkspaceStore((s) => s.deleteRequest);
+  const [editing, setEditing] = useState(false);
+  const [confirmDel, setConfirmDel] = useState(false);
+
   const label = req.type === 'graphql' ? 'GQL' : (req.method ?? '?');
   const color = req.type === 'graphql' ? 'text-fuchsia-500' : methodColor[label] ?? 'text-muted-foreground';
+
   return (
-    <div className="flex items-center gap-2 rounded px-2 py-1 hover:bg-accent">
-      <span className={`w-12 shrink-0 font-mono text-[10px] font-semibold uppercase ${color}`}>{label}</span>
-      <span className="truncate text-sm">{req.name}</span>
-    </div>
+    <>
+      <div className="group flex items-center gap-2 rounded px-2 py-1 hover:bg-accent">
+        <span className={`w-12 shrink-0 font-mono text-[10px] font-semibold uppercase ${color}`}>{label}</span>
+        {editing ? (
+          <InlineNameEditor
+            initial={req.name}
+            onSubmit={async (v) => { setEditing(false); if (v !== req.name) await renameRequest(req.path, v); }}
+            onCancel={() => setEditing(false)}
+          />
+        ) : (
+          <span className="truncate text-sm">{req.name}</span>
+        )}
+        {!editing && (
+          <HoverActions>
+            <DropdownMenu trigger={<IconBtn onClick={() => undefined} label="Request actions"><MoreHorizontal className="h-3.5 w-3.5" /></IconBtn>}>
+              <DropdownMenuItem onSelect={() => setEditing(true)}><Pencil className="h-3.5 w-3.5" /> Rename</DropdownMenuItem>
+              <DropdownMenuItem destructive onSelect={() => setConfirmDel(true)}><Trash2 className="h-3.5 w-3.5" /> Delete</DropdownMenuItem>
+            </DropdownMenu>
+          </HoverActions>
+        )}
+      </div>
+      <ConfirmDeleteDialog
+        open={confirmDel}
+        onClose={() => setConfirmDel(false)}
+        entity="request"
+        name={req.name}
+        onConfirm={() => deleteRequest(req.path)}
+      />
+    </>
   );
 }
 
 export function FolderNode({ folder, depth }: { folder: Folder; depth: number }) {
+  const renameFolder = useWorkspaceStore((s) => s.renameFolder);
+  const deleteFolder = useWorkspaceStore((s) => s.deleteFolder);
   const [open, setOpen] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [newFolderOpen, setNewFolderOpen] = useState(false);
+  const [newRequestOpen, setNewRequestOpen] = useState(false);
+  const [confirmDel, setConfirmDel] = useState(false);
+
   return (
     <div>
-      <button
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        className="flex w-full items-center gap-1 rounded px-2 py-1 text-left text-sm hover:bg-accent"
+      <div
+        className="group flex items-center gap-1 rounded px-2 py-1 text-sm hover:bg-accent"
         style={{ paddingLeft: depth * 12 + 8 }}
       >
-        {open ? <ChevronDown className="h-3 w-3" /> : <ChevronRight className="h-3 w-3" />}
-        <FolderIcon className="h-3 w-3 text-muted-foreground" />
-        <span className="truncate">{folder.name}</span>
-      </button>
+        <button type="button" onClick={() => setOpen((v) => !v)} className="flex flex-1 items-center gap-1 text-left">
+          {open ? <ChevronDown className="h-3 w-3" /> : <ChevronRight className="h-3 w-3" />}
+          <FolderIcon className="h-3 w-3 text-muted-foreground" />
+          {editing ? (
+            <InlineNameEditor
+              initial={folder.name}
+              onSubmit={async (v) => { setEditing(false); if (v !== folder.name) await renameFolder(folder.path, v); }}
+              onCancel={() => setEditing(false)}
+            />
+          ) : (
+            <span className="truncate">{folder.name}</span>
+          )}
+        </button>
+        {!editing && (
+          <HoverActions>
+            <DropdownMenu trigger={<IconBtn onClick={() => undefined} label="Add to folder"><Plus className="h-3.5 w-3.5" /></IconBtn>}>
+              <DropdownMenuItem onSelect={() => setNewFolderOpen(true)}><FolderPlus className="h-3.5 w-3.5" /> New folder</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => setNewRequestOpen(true)}><FileText className="h-3.5 w-3.5" /> New request</DropdownMenuItem>
+            </DropdownMenu>
+            <DropdownMenu trigger={<IconBtn onClick={() => undefined} label="Folder actions"><MoreHorizontal className="h-3.5 w-3.5" /></IconBtn>}>
+              <DropdownMenuItem onSelect={() => setEditing(true)}><Pencil className="h-3.5 w-3.5" /> Rename</DropdownMenuItem>
+              <DropdownMenuItem destructive onSelect={() => setConfirmDel(true)}><Trash2 className="h-3.5 w-3.5" /> Delete</DropdownMenuItem>
+            </DropdownMenu>
+          </HoverActions>
+        )}
+      </div>
       {open && (
         <div>
           {folder.folders.map((f) => <FolderNode key={f.path} folder={f} depth={depth + 1} />)}
@@ -47,32 +154,68 @@ export function FolderNode({ folder, depth }: { folder: Folder; depth: number })
           ))}
         </div>
       )}
+      <NewFolderDialog open={newFolderOpen} onClose={() => setNewFolderOpen(false)} parentPath={folder.path} />
+      <NewRequestDialog open={newRequestOpen} onClose={() => setNewRequestOpen(false)} parentPath={folder.path} />
+      <ConfirmDeleteDialog
+        open={confirmDel}
+        onClose={() => setConfirmDel(false)}
+        entity="folder"
+        name={folder.name}
+        onConfirm={() => deleteFolder(folder.path)}
+      />
     </div>
   );
 }
 
 export function ProjectNode({
+  path,
   name,
   envs,
   folders,
   requests,
 }: {
+  path: string;
   name: string;
   envs: { name: string }[];
   folders: Folder[];
   requests: RequestRef[];
 }) {
+  const renameProject = useWorkspaceStore((s) => s.renameProject);
+  const deleteProject = useWorkspaceStore((s) => s.deleteProject);
   const [open, setOpen] = useState(true);
+  const [editing, setEditing] = useState(false);
+  const [newFolderOpen, setNewFolderOpen] = useState(false);
+  const [newRequestOpen, setNewRequestOpen] = useState(false);
+  const [confirmDel, setConfirmDel] = useState(false);
+
   return (
     <div className="mb-2">
-      <button
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        className="flex w-full items-center gap-1 rounded px-2 py-1 text-left text-sm font-semibold hover:bg-accent"
-      >
-        {open ? <ChevronDown className="h-3 w-3" /> : <ChevronRight className="h-3 w-3" />}
-        <span className="truncate">{name}</span>
-      </button>
+      <div className="group flex items-center gap-1 rounded px-2 py-1 text-sm font-semibold hover:bg-accent">
+        <button type="button" onClick={() => setOpen((v) => !v)} className="flex flex-1 items-center gap-1 text-left">
+          {open ? <ChevronDown className="h-3 w-3" /> : <ChevronRight className="h-3 w-3" />}
+          {editing ? (
+            <InlineNameEditor
+              initial={name}
+              onSubmit={async (v) => { setEditing(false); if (v !== name) await renameProject(path, v); }}
+              onCancel={() => setEditing(false)}
+            />
+          ) : (
+            <span className="truncate">{name}</span>
+          )}
+        </button>
+        {!editing && (
+          <HoverActions>
+            <DropdownMenu trigger={<IconBtn onClick={() => undefined} label="Add to project"><Plus className="h-3.5 w-3.5" /></IconBtn>}>
+              <DropdownMenuItem onSelect={() => setNewFolderOpen(true)}><FolderPlus className="h-3.5 w-3.5" /> New folder</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => setNewRequestOpen(true)}><FileText className="h-3.5 w-3.5" /> New request</DropdownMenuItem>
+            </DropdownMenu>
+            <DropdownMenu trigger={<IconBtn onClick={() => undefined} label="Project actions"><MoreHorizontal className="h-3.5 w-3.5" /></IconBtn>}>
+              <DropdownMenuItem onSelect={() => setEditing(true)}><Pencil className="h-3.5 w-3.5" /> Rename</DropdownMenuItem>
+              <DropdownMenuItem destructive onSelect={() => setConfirmDel(true)}><Trash2 className="h-3.5 w-3.5" /> Delete</DropdownMenuItem>
+            </DropdownMenu>
+          </HoverActions>
+        )}
+      </div>
       {open && (
         <div>
           {envs.length > 0 && (
@@ -89,6 +232,15 @@ export function ProjectNode({
           ))}
         </div>
       )}
+      <NewFolderDialog open={newFolderOpen} onClose={() => setNewFolderOpen(false)} parentPath={path} />
+      <NewRequestDialog open={newRequestOpen} onClose={() => setNewRequestOpen(false)} parentPath={path} />
+      <ConfirmDeleteDialog
+        open={confirmDel}
+        onClose={() => setConfirmDel(false)}
+        entity="project"
+        name={name}
+        onConfirm={() => deleteProject(path)}
+      />
     </div>
   );
 }
