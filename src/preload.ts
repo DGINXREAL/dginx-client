@@ -1,2 +1,8 @@
-// See the Electron documentation for details on how to use preload scripts:
-// https://www.electronjs.org/docs/latest/tutorial/process-model#preload-scripts
+import { contextBridge, ipcRenderer } from 'electron';
+import type { DginxApi } from './shared/api';
+
+const api: DginxApi = {
+  ping: () => ipcRenderer.invoke('ping'),
+};
+
+contextBridge.exposeInMainWorld('api', api);
