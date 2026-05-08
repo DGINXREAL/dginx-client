@@ -1,0 +1,7 @@
+{
+  "id": "33333333-3333-3333-3333-333333333333",
+  "name": "Signup",
+  "type": "http",
+  "method": "POST",
+  "url": "{{baseUrl}}/signup"
+}
