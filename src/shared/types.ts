@@ -109,7 +109,8 @@ export interface Header {
 }
 
 export type RunErrorKind =
-  | 'network' | 'timeout' | 'invalid-url' | 'tls' | 'aborted' | 'unresolved-variable' | 'unknown';
+  | 'network' | 'timeout' | 'invalid-url' | 'tls' | 'aborted'
+  | 'unresolved-variable' | 'invalid-variables-json' | 'unknown';
 
 export type RunResult =
   | {
