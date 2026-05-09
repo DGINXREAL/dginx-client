@@ -10,6 +10,7 @@ import {
   readEnvironment, updateEnvironment,
   createEnvironment, renameEnvironment, deleteEnvironment,
 } from '@/main/environmentStore';
+import { introspectSchema, type IntrospectInput } from '@/main/schemaIntrospect';
 import type { NewRequestInput, Request } from '@/shared/types';
 import type { Environment } from '@/shared/types';
 
@@ -49,4 +50,6 @@ export const registerProjectStoreHandlers = () => {
   ipcMain.handle('environments.create', (_e, projectPath: string, name: string) => createEnvironment(projectPath, name));
   ipcMain.handle('environments.rename', (_e, path: string, newName: string) => renameEnvironment(path, newName));
   ipcMain.handle('environments.delete', (_e, path: string) => deleteEnvironment(path));
+
+  ipcMain.handle('schema.introspect', (_e, input: IntrospectInput) => introspectSchema(input));
 };

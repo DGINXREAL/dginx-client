@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { Send, ShieldCheck, ShieldOff } from 'lucide-react';
+import { Send, ShieldCheck, ShieldOff, BookOpen } from 'lucide-react';
 import { useTabsStore } from '@/renderer/state/tabsStore';
+import { useWorkspaceStore } from '@/renderer/state/workspaceStore';
 import type { Auth, Body, HttpMethod, KeyValue, Request } from '@/shared/types';
 import { UrlBar } from './editor/UrlBar';
 import { ParamsPanel } from './editor/ParamsPanel';
@@ -9,6 +10,7 @@ import { AuthPanel } from './editor/AuthPanel';
 import { BodyPanel } from './editor/BodyPanel';
 import { GraphqlPanel } from './editor/GraphqlPanel';
 import { EnvSelector } from './EnvSelector';
+import { SchemaPanel } from './schema/SchemaPanel';
 import { useActiveEnvVars } from '@/renderer/lib/useActiveEnvVars';
 import { cn } from '@/renderer/lib/cn';
 
@@ -19,8 +21,10 @@ export function RequestEditor() {
   const activePath = useTabsStore((s) => s.activePath);
   const update = useTabsStore((s) => s.update);
   const send = useTabsStore((s) => s.send);
+  const workspace = useWorkspaceStore((s) => s.workspace);
   const envVars = useActiveEnvVars();
   const [section, setSection] = useState<Section>('params');
+  const [showSchema, setShowSchema] = useState(false);
 
   const tab = activePath ? tabs.find((t) => t.path === activePath) ?? null : null;
 
@@ -36,6 +40,11 @@ export function RequestEditor() {
   const isGraphql = r.type === 'graphql';
   const setPatch = (patch: Partial<Request>) => update(tab.path, patch);
   const handleSend = () => { void send(tab.path); };
+
+  const project = activePath
+    ? workspace?.projects.find((p) => activePath.startsWith(p.path + '/')) ?? null
+    : null;
+  const envName = project?.activeEnvironment ?? null;
 
   const sections: Array<{ key: Section; label: string }> = [
     { key: 'params', label: 'Params' },
@@ -58,6 +67,22 @@ export function RequestEditor() {
           />
         </div>
         <EnvSelector />
+        {isGraphql && (
+          <button
+            type="button"
+            onClick={() => setShowSchema((v) => !v)}
+            aria-label={showSchema ? 'Hide schema' : 'Show schema'}
+            title={showSchema ? 'Hide schema' : 'Show schema'}
+            className={cn(
+              'inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md border text-xs',
+              showSchema
+                ? 'border-foreground bg-accent text-foreground'
+                : 'border-border text-muted-foreground hover:bg-accent hover:text-foreground',
+            )}
+          >
+            <BookOpen className="h-3.5 w-3.5" />
+          </button>
+        )}
         <button
           type="button"
           onClick={() => setPatch({ verifySsl: r.verifySsl === false ? undefined : false })}
@@ -99,26 +124,36 @@ export function RequestEditor() {
           </button>
         ))}
       </div>
-      <div className="flex-1 overflow-auto">
-        {section === 'params' && (
-          <ParamsPanel value={r.params} onChange={(rows: KeyValue[]) => setPatch({ params: rows })} envVars={envVars} />
-        )}
-        {section === 'headers' && (
-          <HeadersPanel value={r.headers} onChange={(rows: KeyValue[]) => setPatch({ headers: rows })} envVars={envVars} />
-        )}
-        {section === 'auth' && (
-          <AuthPanel value={r.auth} onChange={(a: Auth) => setPatch({ auth: a })} envVars={envVars} />
-        )}
-        {section === 'body' && !isGraphql && (
-          <BodyPanel value={r.body} onChange={(b: Body) => setPatch({ body: b })} envVars={envVars} />
-        )}
-        {section === 'body' && isGraphql && (
-          <GraphqlPanel
-            query={r.graphql?.query ?? ''}
-            variables={r.graphql?.variables ?? ''}
-            onQueryChange={(q) => setPatch({ graphql: { query: q, variables: r.graphql?.variables ?? '' } })}
-            onVariablesChange={(v) => setPatch({ graphql: { query: r.graphql?.query ?? '', variables: v } })}
-            envVars={envVars}
+      <div className="flex flex-1 min-h-0">
+        <div className="flex-1 overflow-auto">
+          {section === 'params' && (
+            <ParamsPanel value={r.params} onChange={(rows: KeyValue[]) => setPatch({ params: rows })} envVars={envVars} />
+          )}
+          {section === 'headers' && (
+            <HeadersPanel value={r.headers} onChange={(rows: KeyValue[]) => setPatch({ headers: rows })} envVars={envVars} />
+          )}
+          {section === 'auth' && (
+            <AuthPanel value={r.auth} onChange={(a: Auth) => setPatch({ auth: a })} envVars={envVars} />
+          )}
+          {section === 'body' && !isGraphql && (
+            <BodyPanel value={r.body} onChange={(b: Body) => setPatch({ body: b })} envVars={envVars} />
+          )}
+          {section === 'body' && isGraphql && (
+            <GraphqlPanel
+              query={r.graphql?.query ?? ''}
+              variables={r.graphql?.variables ?? ''}
+              onQueryChange={(q) => setPatch({ graphql: { query: q, variables: r.graphql?.variables ?? '' } })}
+              onVariablesChange={(v) => setPatch({ graphql: { query: r.graphql?.query ?? '', variables: v } })}
+              envVars={envVars}
+            />
+          )}
+        </div>
+        {isGraphql && showSchema && (
+          <SchemaPanel
+            request={r}
+            projectPath={project?.path ?? null}
+            envName={envName}
+            onClose={() => setShowSchema(false)}
           />
         )}
       </div>

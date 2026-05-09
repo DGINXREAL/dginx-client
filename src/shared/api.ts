@@ -7,7 +7,10 @@ import type {
   Request,
   RunResult,
   Environment,
+  Auth,
+  KeyValue,
 } from './types';
+import type { IntrospectionQuery } from 'graphql';
 
 export type ReadRequestResult =
   | { ok: true; request: Request }
@@ -20,6 +23,23 @@ export type UpdateRequestResult =
 export type ReadEnvResult =
   | { ok: true; environment: Environment }
   | { ok: false; kind: CrudErrorKind; message: string };
+
+export interface IntrospectInput {
+  url: string;
+  headers: KeyValue[];
+  auth: Auth;
+  verifySsl?: boolean;
+  projectPath: string | null;
+  envName: string | null;
+}
+
+export type IntrospectResult =
+  | { ok: true; introspection: IntrospectionQuery }
+  | {
+      ok: false;
+      kind: 'unresolved-variable' | 'network' | 'invalid-response' | 'graphql-errors' | 'unknown';
+      message: string;
+    };
 
 export interface DginxApi {
   ping: () => Promise<'pong'>;
@@ -60,6 +80,10 @@ export interface DginxApi {
     create: (projectPath: string, name: string) => Promise<CrudResult>;
     rename: (path: string, newName: string) => Promise<CrudResult>;
     delete: (path: string) => Promise<CrudResult>;
+  };
+
+  schema: {
+    introspect: (input: IntrospectInput) => Promise<IntrospectResult>;
   };
 }
 

@@ -45,6 +45,10 @@ const api: DginxApi = {
     rename: (path, newName) => ipcRenderer.invoke('environments.rename', path, newName),
     delete: (path) => ipcRenderer.invoke('environments.delete', path),
   },
+
+  schema: {
+    introspect: (input) => ipcRenderer.invoke('schema.introspect', input),
+  },
 };
 
 contextBridge.exposeInMainWorld('api', api);
