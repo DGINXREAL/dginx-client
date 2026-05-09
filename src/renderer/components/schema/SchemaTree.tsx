@@ -206,6 +206,15 @@ export function SchemaTree({ introspection }: Props) {
     const mutationType = findType(mutationName);
     const subscriptionType = findType(subscriptionName);
 
+    const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name);
+
+    const sortedFields = (t: IntrospectionType | undefined): ReadonlyArray<IntrospectionField> | null =>
+      t?.kind === 'OBJECT' && t.fields ? [...t.fields].sort(byName) : null;
+
+    const queryFields = sortedFields(queryType);
+    const mutationFields = sortedFields(mutationType);
+    const subscriptionFields = sortedFields(subscriptionType);
+
     const userTypes = schema.types.filter(
       (t) =>
         !t.name.startsWith('__') &&
@@ -213,10 +222,10 @@ export function SchemaTree({ introspection }: Props) {
         t.name !== mutationName &&
         t.name !== subscriptionName,
     );
-    const objectTypes = userTypes.filter((t) => t.kind === 'OBJECT' || t.kind === 'INTERFACE' || t.kind === 'UNION');
-    const inputTypes = userTypes.filter((t) => t.kind === 'INPUT_OBJECT');
-    const enumTypes = userTypes.filter((t) => t.kind === 'ENUM');
-    const scalarTypes = userTypes.filter((t) => t.kind === 'SCALAR');
+    const objectTypes = userTypes.filter((t) => t.kind === 'OBJECT' || t.kind === 'INTERFACE' || t.kind === 'UNION').sort(byName);
+    const inputTypes = userTypes.filter((t) => t.kind === 'INPUT_OBJECT').sort(byName);
+    const enumTypes = userTypes.filter((t) => t.kind === 'ENUM').sort(byName);
+    const scalarTypes = userTypes.filter((t) => t.kind === 'SCALAR').sort(byName);
 
     const typeToSection = new Map<string, SectionKey>();
     objectTypes.forEach((t) => typeToSection.set(t.name, 'objects'));
@@ -224,10 +233,10 @@ export function SchemaTree({ introspection }: Props) {
     enumTypes.forEach((t) => typeToSection.set(t.name, 'enums'));
     scalarTypes.forEach((t) => typeToSection.set(t.name, 'scalars'));
 
-    return { queryType, mutationType, subscriptionType, objectTypes, inputTypes, enumTypes, scalarTypes, typeToSection };
+    return { queryFields, mutationFields, subscriptionFields, objectTypes, inputTypes, enumTypes, scalarTypes, typeToSection };
   }, [schema]);
 
-  const { queryType, mutationType, subscriptionType, objectTypes, inputTypes, enumTypes, scalarTypes, typeToSection } = derived;
+  const { queryFields, mutationFields, subscriptionFields, objectTypes, inputTypes, enumTypes, scalarTypes, typeToSection } = derived;
 
   const [expandedTypes, setExpandedTypes] = useState<Set<string>>(() => new Set());
   const [expandedSections, setExpandedSections] = useState<Set<SectionKey>>(
@@ -303,19 +312,19 @@ export function SchemaTree({ introspection }: Props) {
   return (
     <SchemaNavContext.Provider value={ctxValue}>
       <div className="text-xs">
-        {queryType?.kind === 'OBJECT' && queryType.fields && (
-          <Section sectionKey="queries" title={`Queries (${queryType.fields.length})`}>
-            {queryType.fields.map((f) => <FieldRow key={f.name} field={f} depth={0} />)}
+        {queryFields && (
+          <Section sectionKey="queries" title={`Queries (${queryFields.length})`}>
+            {queryFields.map((f) => <FieldRow key={f.name} field={f} depth={0} />)}
           </Section>
         )}
-        {mutationType?.kind === 'OBJECT' && mutationType.fields && (
-          <Section sectionKey="mutations" title={`Mutations (${mutationType.fields.length})`}>
-            {mutationType.fields.map((f) => <FieldRow key={f.name} field={f} depth={0} />)}
+        {mutationFields && (
+          <Section sectionKey="mutations" title={`Mutations (${mutationFields.length})`}>
+            {mutationFields.map((f) => <FieldRow key={f.name} field={f} depth={0} />)}
           </Section>
         )}
-        {subscriptionType?.kind === 'OBJECT' && subscriptionType.fields && (
-          <Section sectionKey="subscriptions" title={`Subscriptions (${subscriptionType.fields.length})`}>
-            {subscriptionType.fields.map((f) => <FieldRow key={f.name} field={f} depth={0} />)}
+        {subscriptionFields && (
+          <Section sectionKey="subscriptions" title={`Subscriptions (${subscriptionFields.length})`}>
+            {subscriptionFields.map((f) => <FieldRow key={f.name} field={f} depth={0} />)}
           </Section>
         )}
         {objectTypes.length > 0 && (
