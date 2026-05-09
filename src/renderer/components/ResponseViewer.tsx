@@ -1,0 +1,132 @@
+import { useState } from 'react';
+import { CheckCircle2, AlertCircle, Loader2 } from 'lucide-react';
+import { useTabsStore } from '@/renderer/state/tabsStore';
+import type { Header, RunResult } from '@/shared/types';
+import { cn } from '@/renderer/lib/cn';
+
+type View = 'body' | 'headers';
+
+const colorForStatus = (status: number): string => {
+  if (status >= 200 && status < 300) return 'text-emerald-500';
+  if (status >= 300 && status < 400) return 'text-sky-500';
+  if (status >= 400 && status < 500) return 'text-amber-500';
+  if (status >= 500) return 'text-rose-500';
+  return 'text-muted-foreground';
+};
+
+const formatSize = (bytes: number): string => {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+};
+
+const tryPrettyJson = (raw: string): { pretty: string; isJson: boolean } => {
+  try {
+    return { pretty: JSON.stringify(JSON.parse(raw), null, 2), isJson: true };
+  } catch {
+    return { pretty: raw, isJson: false };
+  }
+};
+
+function HeaderList({ headers }: { headers: Header[] }) {
+  if (headers.length === 0) return <div className="text-xs text-muted-foreground">No headers.</div>;
+  return (
+    <div className="space-y-0.5 font-mono text-xs">
+      {headers.map((h, i) => (
+        <div key={i} className="flex gap-2">
+          <span className="shrink-0 font-semibold">{h.name}:</span>
+          <span className="break-all">{h.value}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function SuccessView({ result }: { result: Extract<RunResult, { ok: true }> }) {
+  const [view, setView] = useState<View>('body');
+  const { pretty, isJson } = tryPrettyJson(result.body);
+
+  return (
+    <div className="flex h-full flex-col">
+      <div className="flex shrink-0 items-center gap-3 border-b border-border px-3 py-1.5 text-xs">
+        <CheckCircle2 className={`h-3.5 w-3.5 ${colorForStatus(result.status)}`} />
+        <span className={`font-mono font-semibold ${colorForStatus(result.status)}`}>
+          {result.status} {result.statusText}
+        </span>
+        <span className="text-muted-foreground">{result.timeMs} ms</span>
+        <span className="text-muted-foreground">{formatSize(result.sizeBytes)}</span>
+      </div>
+      <div className="flex shrink-0 gap-1 border-b border-border px-3">
+        {(['body', 'headers'] as const).map((v) => (
+          <button
+            key={v}
+            type="button"
+            onClick={() => setView(v)}
+            className={cn(
+              'border-b-2 px-3 py-1.5 text-xs',
+              view === v ? 'border-foreground text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground',
+            )}
+          >
+            {v[0].toUpperCase() + v.slice(1)}
+          </button>
+        ))}
+      </div>
+      <div className="flex-1 overflow-auto p-3">
+        {view === 'body' && (
+          result.isBinary
+            ? <div className="text-xs text-muted-foreground">Binary response — {formatSize(result.sizeBytes)}.</div>
+            : <pre className="whitespace-pre-wrap break-all font-mono text-xs">{isJson ? pretty : result.body}</pre>
+        )}
+        {view === 'headers' && <HeaderList headers={result.headers} />}
+      </div>
+    </div>
+  );
+}
+
+function ErrorView({ result }: { result: Extract<RunResult, { ok: false }> }) {
+  return (
+    <div className="flex h-full flex-col">
+      <div className="flex shrink-0 items-center gap-3 border-b border-border px-3 py-1.5 text-xs">
+        <AlertCircle className="h-3.5 w-3.5 text-rose-500" />
+        <span className="font-mono font-semibold text-rose-500">{result.kind}</span>
+      </div>
+      <div className="flex-1 overflow-auto p-3 font-mono text-xs">
+        {result.message}
+      </div>
+    </div>
+  );
+}
+
+export function ResponseViewer() {
+  const tabs = useTabsStore((s) => s.tabs);
+  const activePath = useTabsStore((s) => s.activePath);
+  const tab = activePath ? tabs.find((t) => t.path === activePath) ?? null : null;
+
+  if (!tab) {
+    return (
+      <div className="flex h-full items-center justify-center text-xs text-muted-foreground">
+        Open a request to see its response.
+      </div>
+    );
+  }
+
+  if (tab.sending) {
+    return (
+      <div className="flex h-full items-center justify-center gap-2 text-xs text-muted-foreground">
+        <Loader2 className="h-4 w-4 animate-spin" /> Sending…
+      </div>
+    );
+  }
+
+  if (!tab.response) {
+    return (
+      <div className="flex h-full items-center justify-center text-xs text-muted-foreground">
+        No response yet — click Send.
+      </div>
+    );
+  }
+
+  return tab.response.ok
+    ? <SuccessView result={tab.response} />
+    : <ErrorView result={tab.response} />;
+}
