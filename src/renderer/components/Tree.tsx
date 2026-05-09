@@ -52,7 +52,7 @@ function IconBtn({ onClick, label, children }: { onClick: () => void; label: str
   return (
     <button
       type="button"
-      onClick={(e) => { e.stopPropagation(); onClick(); }}
+      onClick={onClick}
       aria-label={label}
       className="rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
     >
