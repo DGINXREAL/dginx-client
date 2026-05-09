@@ -69,3 +69,36 @@ export interface NewRequestInput {
   type: RequestType;
   method?: HttpMethod;
 }
+
+export interface KeyValue {
+  key: string;
+  value: string;
+  enabled: boolean;
+}
+
+export type Auth =
+  | { type: 'none' }
+  | { type: 'bearer'; token: string }
+  | { type: 'basic'; username: string; password: string }
+  | { type: 'api-key'; key: string; value: string; in: 'header' | 'query' };
+
+export type Body =
+  | { type: 'none' }
+  | { type: 'json'; content: string }
+  | { type: 'text'; content: string };
+
+export interface Request {
+  id: string;
+  name: string;
+  type: RequestType;
+  method?: HttpMethod;
+  url: string;
+  params: KeyValue[];
+  headers: KeyValue[];
+  auth: Auth;
+  body: Body;
+  /** Present when type === 'graphql'. Phase 8 owns the editor for this. */
+  graphql?: { query: string; variables: string };
+  /** Phase 5 owns this; included here so reads round-trip cleanly. */
+  lastResponse?: unknown;
+}
