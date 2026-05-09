@@ -100,5 +100,30 @@ export interface Request {
   /** Present when type === 'graphql'. Phase 8 owns the editor for this. */
   graphql?: { query: string; variables: string };
   /** Phase 5 owns this; included here so reads round-trip cleanly. */
-  lastResponse?: unknown;
+  lastResponse?: RunResult;
 }
+
+export interface Header {
+  name: string;
+  value: string;
+}
+
+export type RunErrorKind =
+  | 'network' | 'timeout' | 'invalid-url' | 'tls' | 'aborted' | 'unknown';
+
+export type RunResult =
+  | {
+      ok: true;
+      status: number;
+      statusText: string;
+      headers: Header[];
+      body: string;
+      isBinary: boolean;
+      timeMs: number;
+      sizeBytes: number;
+    }
+  | {
+      ok: false;
+      kind: RunErrorKind;
+      message: string;
+    };

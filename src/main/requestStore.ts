@@ -8,6 +8,9 @@ import type {
   RequestType,
   HttpMethod,
   CrudErrorKind,
+  RunResult,
+  Header,
+  RunErrorKind,
 } from '@/shared/types';
 
 export type ReadRequestResult =
@@ -76,6 +79,38 @@ const coerceBody = (v: unknown): Body => {
   return { type: 'none' };
 };
 
+const isHeader = (v: unknown): v is Header =>
+  typeof v === 'object' && v !== null
+  && typeof (v as Header).name === 'string'
+  && typeof (v as Header).value === 'string';
+
+const coerceRunResult = (v: unknown): RunResult | undefined => {
+  if (typeof v !== 'object' || v === null) return undefined;
+  const r = v as Record<string, unknown>;
+  if (r.ok === true) {
+    const headers = Array.isArray(r.headers) ? r.headers.filter(isHeader) : [];
+    return {
+      ok: true,
+      status: typeof r.status === 'number' ? r.status : 0,
+      statusText: typeof r.statusText === 'string' ? r.statusText : '',
+      headers,
+      body: typeof r.body === 'string' ? r.body : '',
+      isBinary: typeof r.isBinary === 'boolean' ? r.isBinary : false,
+      timeMs: typeof r.timeMs === 'number' ? r.timeMs : 0,
+      sizeBytes: typeof r.sizeBytes === 'number' ? r.sizeBytes : 0,
+    };
+  } else if (r.ok === false) {
+    const validKinds: Set<RunErrorKind> = new Set(['network', 'timeout', 'invalid-url', 'tls', 'aborted', 'unknown']);
+    const kind = validKinds.has(r.kind as RunErrorKind) ? (r.kind as RunErrorKind) : 'unknown';
+    return {
+      ok: false,
+      kind,
+      message: typeof r.message === 'string' ? r.message : '',
+    };
+  }
+  return undefined;
+};
+
 const fillDefaults = (raw: unknown): Request => {
   const r = (typeof raw === 'object' && raw !== null ? raw : {}) as Record<string, unknown>;
   const type: RequestType = REQUEST_TYPES.has(r.type as string) ? (r.type as RequestType) : 'http';
@@ -89,6 +124,7 @@ const fillDefaults = (raw: unknown): Request => {
         variables: typeof (r.graphql as { variables?: unknown }).variables === 'string' ? (r.graphql as { variables: string }).variables : '',
       }
       : undefined;
+  const lastResponse = coerceRunResult(r.lastResponse);
   return {
     id: typeof r.id === 'string' && r.id ? r.id : randomUUID(),
     name: typeof r.name === 'string' ? r.name : '',
@@ -100,7 +136,7 @@ const fillDefaults = (raw: unknown): Request => {
     auth: coerceAuth(r.auth),
     body: coerceBody(r.body),
     ...(graphql ? { graphql } : {}),
-    ...(r.lastResponse !== undefined ? { lastResponse: r.lastResponse } : {}),
+    ...(lastResponse !== undefined ? { lastResponse } : {}),
   };
 };
 
