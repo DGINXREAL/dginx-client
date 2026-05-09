@@ -12,6 +12,7 @@ describe('App', () => {
           pickAndOpen: vi.fn(),
           openByPath: vi.fn(),
           forget: vi.fn(),
+          onChange: vi.fn(() => () => undefined),
         },
       },
       writable: true,

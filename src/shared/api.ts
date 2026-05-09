@@ -29,6 +29,7 @@ export interface DginxApi {
     pickAndOpen: () => Promise<OpenWorkspaceResult>;
     openByPath: (path: string) => Promise<OpenWorkspaceResult>;
     forget: () => Promise<void>;
+    onChange: (handler: () => void) => () => void;
   };
 
   projects: {

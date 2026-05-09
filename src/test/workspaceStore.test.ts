@@ -13,6 +13,7 @@ const installApiMock = (overrides: Partial<Window['api']['workspace']> = {}) => 
     pickAndOpen: vi.fn().mockResolvedValue({ ok: false, kind: 'cancelled', message: '' } as OpenWorkspaceResult),
     openByPath: vi.fn().mockResolvedValue({ ok: false, kind: 'cancelled', message: '' } as OpenWorkspaceResult),
     forget: vi.fn().mockResolvedValue(undefined),
+    onChange: vi.fn(() => () => undefined),
     ...overrides,
   };
   Object.defineProperty(window, 'api', {
@@ -134,6 +135,7 @@ describe('workspaceStore', () => {
           pickAndOpen: vi.fn(),
           openByPath,
           forget: vi.fn(),
+          onChange: vi.fn(() => () => undefined),
         },
         projects: { create, rename: vi.fn(), delete: vi.fn() },
         folders:  { create: vi.fn(), rename: vi.fn(), delete: vi.fn() },
@@ -155,7 +157,7 @@ describe('workspaceStore', () => {
     Object.defineProperty(window, 'api', {
       value: {
         ping: vi.fn(),
-        workspace: { getSavedPath: vi.fn().mockResolvedValue(null), pickAndOpen: vi.fn(), openByPath: vi.fn(), forget: vi.fn() },
+        workspace: { getSavedPath: vi.fn().mockResolvedValue(null), pickAndOpen: vi.fn(), openByPath: vi.fn(), forget: vi.fn(), onChange: vi.fn(() => () => undefined) },
         projects: { create: vi.fn(), rename: vi.fn(), delete: vi.fn() },
         folders:  { create: vi.fn(), rename: vi.fn(), delete: vi.fn() },
         requests: { create: vi.fn(), rename: vi.fn(), delete: vi.fn() },
@@ -182,6 +184,7 @@ describe('workspaceStore', () => {
           pickAndOpen: vi.fn(),
           openByPath,
           forget: vi.fn(),
+          onChange: vi.fn(() => () => undefined),
         },
         projects: { create, rename: vi.fn(), delete: vi.fn() },
         folders:  { create: vi.fn(), rename: vi.fn(), delete: vi.fn() },

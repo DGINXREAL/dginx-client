@@ -21,7 +21,7 @@ const installApi = (overrides: Partial<{
   Object.defineProperty(window, 'api', {
     value: {
       ping: vi.fn(),
-      workspace: { getSavedPath: vi.fn(), pickAndOpen: vi.fn(), openByPath: vi.fn(), forget: vi.fn() },
+      workspace: { getSavedPath: vi.fn(), pickAndOpen: vi.fn(), openByPath: vi.fn(), forget: vi.fn(), onChange: vi.fn(() => () => undefined) },
       projects: { create: vi.fn(), rename: vi.fn(), delete: vi.fn() },
       folders: { create: vi.fn(), rename: vi.fn(), delete: vi.fn() },
       requests: { create: vi.fn(), rename: vi.fn(), delete: vi.fn(), read, update, send },
@@ -169,7 +169,7 @@ describe('tabsStore', () => {
     Object.defineProperty(window, 'api', {
       value: {
         ping: vi.fn(),
-        workspace: { getSavedPath: vi.fn(), pickAndOpen: vi.fn(), openByPath: vi.fn(), forget: vi.fn() },
+        workspace: { getSavedPath: vi.fn(), pickAndOpen: vi.fn(), openByPath: vi.fn(), forget: vi.fn(), onChange: vi.fn(() => () => undefined) },
         projects: { create: vi.fn(), rename: vi.fn(), delete: vi.fn() },
         folders: { create: vi.fn(), rename: vi.fn(), delete: vi.fn() },
         requests: {
@@ -205,7 +205,7 @@ describe('tabsStore', () => {
     Object.defineProperty(window, 'api', {
       value: {
         ping: vi.fn(),
-        workspace: { getSavedPath: vi.fn(), pickAndOpen: vi.fn(), openByPath: vi.fn(), forget: vi.fn() },
+        workspace: { getSavedPath: vi.fn(), pickAndOpen: vi.fn(), openByPath: vi.fn(), forget: vi.fn(), onChange: vi.fn(() => () => undefined) },
         projects: { create: vi.fn(), rename: vi.fn(), delete: vi.fn() },
         folders: { create: vi.fn(), rename: vi.fn(), delete: vi.fn() },
         requests: {
@@ -234,7 +234,7 @@ describe('tabsStore', () => {
     Object.defineProperty(window, 'api', {
       value: {
         ping: vi.fn(),
-        workspace: { getSavedPath: vi.fn(), pickAndOpen: vi.fn(), openByPath: vi.fn(), forget: vi.fn() },
+        workspace: { getSavedPath: vi.fn(), pickAndOpen: vi.fn(), openByPath: vi.fn(), forget: vi.fn(), onChange: vi.fn(() => () => undefined) },
         projects: { create: vi.fn(), rename: vi.fn(), delete: vi.fn() },
         folders: { create: vi.fn(), rename: vi.fn(), delete: vi.fn() },
         requests: {

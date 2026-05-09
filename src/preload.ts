@@ -9,6 +9,11 @@ const api: DginxApi = {
     pickAndOpen: () => ipcRenderer.invoke('workspace.pickAndOpen'),
     openByPath: (path) => ipcRenderer.invoke('workspace.openByPath', path),
     forget: () => ipcRenderer.invoke('workspace.forget'),
+    onChange: (handler) => {
+      const wrapped = () => handler();
+      ipcRenderer.on('workspace.changed', wrapped);
+      return () => ipcRenderer.removeListener('workspace.changed', wrapped);
+    },
   },
 
   projects: {

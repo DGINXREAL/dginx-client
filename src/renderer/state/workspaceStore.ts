@@ -7,6 +7,17 @@ import type {
   NewRequestInput,
 } from '@/shared/types';
 
+let refreshTimer: ReturnType<typeof setTimeout> | null = null;
+const scheduleRefresh = () => {
+  if (refreshTimer) clearTimeout(refreshTimer);
+  refreshTimer = setTimeout(() => {
+    refreshTimer = null;
+    void useWorkspaceStore.getState().refresh();
+  }, 300);
+};
+
+let unsubscribe: (() => void) | null = null;
+
 export type WorkspaceStatus = 'idle' | 'loading' | 'loaded' | 'error';
 
 type ErrorState = Extract<OpenWorkspaceResult, { ok: false }>;
@@ -73,6 +84,8 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
     const result = await api.workspace.openByPath(saved);
     if (result.ok) {
       set({ status: 'loaded', workspace: result.workspace, error: null });
+      if (unsubscribe) unsubscribe();
+      unsubscribe = api.workspace.onChange(scheduleRefresh);
     } else {
       set({ status: 'error', workspace: null, error: result });
     }
@@ -83,6 +96,8 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
     const result = await api.workspace.pickAndOpen();
     if (result.ok) {
       set({ status: 'loaded', workspace: result.workspace, error: null });
+      if (unsubscribe) unsubscribe();
+      unsubscribe = api.workspace.onChange(scheduleRefresh);
       return;
     }
     if (result.kind === 'cancelled') {
@@ -94,6 +109,7 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
 
   forget: async () => {
     await api.workspace.forget();
+    if (unsubscribe) { unsubscribe(); unsubscribe = null; }
     set({ status: 'idle', workspace: null, error: null });
   },
 
