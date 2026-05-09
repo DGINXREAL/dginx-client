@@ -41,7 +41,7 @@ export function SchemaPanel({ request, projectPath, envName, onClose }: Props) {
   }, [request.url, projectPath, envName]);
 
   return (
-    <aside className="flex h-full w-80 shrink-0 flex-col border-l border-border bg-background">
+    <aside className="flex h-full w-full flex-col bg-background">
       <header className="flex h-9 shrink-0 items-center justify-between border-b border-border px-3 text-xs">
         <span className="font-semibold">Schema</span>
         <div className="flex items-center gap-1">

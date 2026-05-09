@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Send, ShieldCheck, ShieldOff, BookOpen } from 'lucide-react';
+import { Panel, Group as PanelGroup, Separator as PanelResizeHandle } from 'react-resizable-panels';
 import { useTabsStore } from '@/renderer/state/tabsStore';
 import { useWorkspaceStore } from '@/renderer/state/workspaceStore';
 import type { Auth, Body, HttpMethod, KeyValue, Request } from '@/shared/types';
@@ -125,37 +126,46 @@ export function RequestEditor() {
         ))}
       </div>
       <div className="flex flex-1 min-h-0">
-        <div className="flex-1 overflow-auto">
-          {section === 'params' && (
-            <ParamsPanel value={r.params} onChange={(rows: KeyValue[]) => setPatch({ params: rows })} envVars={envVars} />
+        <PanelGroup orientation="horizontal" autoSave="dginx-editor-schema-split">
+          <Panel defaultSize={70} minSize={30}>
+            <div className="h-full overflow-auto">
+              {section === 'params' && (
+                <ParamsPanel value={r.params} onChange={(rows: KeyValue[]) => setPatch({ params: rows })} envVars={envVars} />
+              )}
+              {section === 'headers' && (
+                <HeadersPanel value={r.headers} onChange={(rows: KeyValue[]) => setPatch({ headers: rows })} envVars={envVars} />
+              )}
+              {section === 'auth' && (
+                <AuthPanel value={r.auth} onChange={(a: Auth) => setPatch({ auth: a })} envVars={envVars} />
+              )}
+              {section === 'body' && !isGraphql && (
+                <BodyPanel value={r.body} onChange={(b: Body) => setPatch({ body: b })} envVars={envVars} />
+              )}
+              {section === 'body' && isGraphql && (
+                <GraphqlPanel
+                  query={r.graphql?.query ?? ''}
+                  variables={r.graphql?.variables ?? ''}
+                  onQueryChange={(q) => setPatch({ graphql: { query: q, variables: r.graphql?.variables ?? '' } })}
+                  onVariablesChange={(v) => setPatch({ graphql: { query: r.graphql?.query ?? '', variables: v } })}
+                  envVars={envVars}
+                />
+              )}
+            </div>
+          </Panel>
+          {isGraphql && showSchema && (
+            <>
+              <PanelResizeHandle className="w-px bg-border data-[resize-handle-state=hover]:bg-ring" />
+              <Panel defaultSize={30} minSize={15} maxSize={60}>
+                <SchemaPanel
+                  request={r}
+                  projectPath={project?.path ?? null}
+                  envName={envName}
+                  onClose={() => setShowSchema(false)}
+                />
+              </Panel>
+            </>
           )}
-          {section === 'headers' && (
-            <HeadersPanel value={r.headers} onChange={(rows: KeyValue[]) => setPatch({ headers: rows })} envVars={envVars} />
-          )}
-          {section === 'auth' && (
-            <AuthPanel value={r.auth} onChange={(a: Auth) => setPatch({ auth: a })} envVars={envVars} />
-          )}
-          {section === 'body' && !isGraphql && (
-            <BodyPanel value={r.body} onChange={(b: Body) => setPatch({ body: b })} envVars={envVars} />
-          )}
-          {section === 'body' && isGraphql && (
-            <GraphqlPanel
-              query={r.graphql?.query ?? ''}
-              variables={r.graphql?.variables ?? ''}
-              onQueryChange={(q) => setPatch({ graphql: { query: q, variables: r.graphql?.variables ?? '' } })}
-              onVariablesChange={(v) => setPatch({ graphql: { query: r.graphql?.query ?? '', variables: v } })}
-              envVars={envVars}
-            />
-          )}
-        </div>
-        {isGraphql && showSchema && (
-          <SchemaPanel
-            request={r}
-            projectPath={project?.path ?? null}
-            envName={envName}
-            onClose={() => setShowSchema(false)}
-          />
-        )}
+        </PanelGroup>
       </div>
     </div>
   );
