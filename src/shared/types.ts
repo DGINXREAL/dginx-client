@@ -109,7 +109,7 @@ export interface Header {
 }
 
 export type RunErrorKind =
-  | 'network' | 'timeout' | 'invalid-url' | 'tls' | 'aborted' | 'unknown';
+  | 'network' | 'timeout' | 'invalid-url' | 'tls' | 'aborted' | 'unresolved-variable' | 'unknown';
 
 export type RunResult =
   | {
@@ -127,3 +127,8 @@ export type RunResult =
       kind: RunErrorKind;
       message: string;
     };
+
+export interface Environment {
+  name: string;
+  variables: Record<string, string>;
+}
