@@ -72,6 +72,18 @@ const resolveBody = (body: Body, vars: Record<string, string>, acc: Acc): Body =
   }
 };
 
+const resolveGraphql = (
+  graphql: Request['graphql'] | undefined,
+  vars: Record<string, string>,
+  acc: Acc,
+): Request['graphql'] | undefined => {
+  if (!graphql) return graphql;
+  return {
+    query: resolveOrCollect(graphql.query, vars, acc),
+    variables: resolveOrCollect(graphql.variables, vars, acc),
+  };
+};
+
 export const resolveRequest = (req: Request, vars: Record<string, string>): RequestResolution => {
   const acc: Acc = { missing: new Set() };
   const resolved: Request = {
@@ -81,6 +93,7 @@ export const resolveRequest = (req: Request, vars: Record<string, string>): Requ
     headers: resolveKeyValue(req.headers, vars, acc),
     auth: resolveAuth(req.auth, vars, acc),
     body: resolveBody(req.body, vars, acc),
+    graphql: resolveGraphql(req.graphql, vars, acc),
   };
   if (acc.missing.size > 0) return { ok: false, missing: Array.from(acc.missing) };
   return { ok: true, resolved };

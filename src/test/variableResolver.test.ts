@@ -154,4 +154,42 @@ describe('resolveRequest', () => {
     );
     expect(r.ok).toBe(true);
   });
+
+  it('resolves graphql query and variables', async () => {
+    const { resolveRequest } = await import('@/main/variableResolver');
+    const r = resolveRequest(
+      {
+        id: 'g', name: 'G', type: 'graphql', method: 'POST',
+        url: 'https://e.com/graphql',
+        params: [], headers: [],
+        auth: { type: 'none' }, body: { type: 'none' },
+        graphql: {
+          query: 'query Hello { user(id: "{{uid}}") { name } }',
+          variables: '{"id":"{{uid}}"}',
+        },
+      },
+      { uid: '42' },
+    );
+    expect(r.ok).toBe(true);
+    if (!r.ok) throw new Error('expected ok');
+    expect(r.resolved.graphql?.query).toBe('query Hello { user(id: "42") { name } }');
+    expect(r.resolved.graphql?.variables).toBe('{"id":"42"}');
+  });
+
+  it('reports missing variables that appear only in graphql fields', async () => {
+    const { resolveRequest } = await import('@/main/variableResolver');
+    const r = resolveRequest(
+      {
+        id: 'g', name: 'G', type: 'graphql', method: 'POST',
+        url: 'https://e.com/graphql',
+        params: [], headers: [],
+        auth: { type: 'none' }, body: { type: 'none' },
+        graphql: { query: '{{q}}', variables: '{}' },
+      },
+      {},
+    );
+    expect(r.ok).toBe(false);
+    if (r.ok) throw new Error('expected error');
+    expect(r.missing).toEqual(['q']);
+  });
 });
