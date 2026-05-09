@@ -1,4 +1,4 @@
-import chokidar, { type FSWatcher } from 'chokidar';
+import { watch, type FSWatcher } from 'chokidar';
 
 let current: FSWatcher | null = null;
 
@@ -9,7 +9,7 @@ export const startWatcher = async (
   onChange: (kind: ChangeKind, path: string) => void,
 ): Promise<void> => {
   if (current) await current.close();
-  current = chokidar.watch(workspacePath, {
+  current = watch(workspacePath, {
     ignoreInitial: true,
     ignored: ['**/.git/**', '**/.DS_Store', '**/node_modules/**'],
   });
