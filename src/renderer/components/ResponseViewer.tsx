@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { CheckCircle2, AlertCircle, Loader2 } from 'lucide-react';
+import { CheckCircle2, AlertCircle, Loader2, Copy, Check } from 'lucide-react';
 import { useTabsStore } from '@/renderer/state/tabsStore';
 import type { Header, RunResult } from '@/shared/types';
 import { cn } from '@/renderer/lib/cn';
@@ -44,7 +44,19 @@ function HeaderList({ headers }: { headers: Header[] }) {
 
 function SuccessView({ result }: { result: Extract<RunResult, { ok: true }> }) {
   const [view, setView] = useState<View>('body');
+  const [copied, setCopied] = useState(false);
   const { pretty, isJson } = tryPrettyJson(result.body);
+
+  const handleCopy = async () => {
+    const text = view === 'body' && isJson ? pretty : result.body;
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    } catch {
+      // Clipboard may be blocked; fail silently.
+    }
+  };
 
   return (
     <div className="flex h-full flex-col">
@@ -55,6 +67,15 @@ function SuccessView({ result }: { result: Extract<RunResult, { ok: true }> }) {
         </span>
         <span className="text-muted-foreground">{result.timeMs} ms</span>
         <span className="text-muted-foreground">{formatSize(result.sizeBytes)}</span>
+        <button
+          type="button"
+          onClick={() => void handleCopy()}
+          aria-label="Copy response body"
+          className="ml-auto inline-flex items-center gap-1 rounded px-2 py-0.5 text-muted-foreground hover:bg-accent hover:text-foreground"
+        >
+          {copied ? <Check className="h-3 w-3 text-emerald-500" /> : <Copy className="h-3 w-3" />}
+          <span>{copied ? 'Copied' : 'Copy'}</span>
+        </button>
       </div>
       <div className="flex shrink-0 gap-1 border-b border-border px-3">
         {(['body', 'headers'] as const).map((v) => (
