@@ -8,6 +8,7 @@ import { HeadersPanel } from './editor/HeadersPanel';
 import { AuthPanel } from './editor/AuthPanel';
 import { BodyPanel } from './editor/BodyPanel';
 import { cn } from '@/renderer/lib/cn';
+import { EnvSelector } from './EnvSelector';
 
 type Section = 'params' | 'headers' | 'auth' | 'body';
 
@@ -50,6 +51,7 @@ export function RequestEditor() {
             onUrlChange={(u) => setPatch({ url: u })}
           />
         </div>
+        <EnvSelector />
         <button
           type="button"
           onClick={handleSend}

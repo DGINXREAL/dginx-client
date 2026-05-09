@@ -1,12 +1,14 @@
 import { useState, useRef, useEffect, type ReactNode } from 'react';
 import { ChevronDown, ChevronRight, Folder as FolderIcon, Globe, MoreHorizontal, Plus, FolderPlus, FileText, Pencil, Trash2 } from 'lucide-react';
-import type { Folder, RequestRef } from '@/shared/types';
+import type { Folder, RequestRef, EnvironmentRef } from '@/shared/types';
 import { useWorkspaceStore } from '@/renderer/state/workspaceStore';
 import { useTabsStore } from '@/renderer/state/tabsStore';
 import { DropdownMenu, DropdownMenuItem } from './ui/DropdownMenu';
 import { NewFolderDialog } from './dialogs/NewFolderDialog';
 import { NewRequestDialog } from './dialogs/NewRequestDialog';
 import { ConfirmDeleteDialog } from './dialogs/ConfirmDeleteDialog';
+import { NewEnvironmentDialog } from './dialogs/NewEnvironmentDialog';
+import { EditEnvironmentDialog } from './dialogs/EditEnvironmentDialog';
 
 const methodColor: Record<string, string> = {
   GET: 'text-emerald-500',
@@ -184,7 +186,7 @@ export function ProjectNode({
 }: {
   path: string;
   name: string;
-  envs: { name: string }[];
+  envs: EnvironmentRef[];
   folders: Folder[];
   requests: RequestRef[];
 }) {
@@ -195,6 +197,8 @@ export function ProjectNode({
   const [newFolderOpen, setNewFolderOpen] = useState(false);
   const [newRequestOpen, setNewRequestOpen] = useState(false);
   const [confirmDel, setConfirmDel] = useState(false);
+  const [newEnvOpen, setNewEnvOpen] = useState(false);
+  const [editingEnvPath, setEditingEnvPath] = useState<string | null>(null);
 
   return (
     <div className="mb-2">
@@ -216,6 +220,7 @@ export function ProjectNode({
             <DropdownMenu trigger={<IconBtn onClick={() => undefined} label="Add to project"><Plus className="h-3.5 w-3.5" /></IconBtn>}>
               <DropdownMenuItem onSelect={() => setNewFolderOpen(true)}><FolderPlus className="h-3.5 w-3.5" /> New folder</DropdownMenuItem>
               <DropdownMenuItem onSelect={() => setNewRequestOpen(true)}><FileText className="h-3.5 w-3.5" /> New request</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => setNewEnvOpen(true)}><Globe className="h-3.5 w-3.5" /> New environment</DropdownMenuItem>
             </DropdownMenu>
             <DropdownMenu trigger={<IconBtn onClick={() => undefined} label="Project actions"><MoreHorizontal className="h-3.5 w-3.5" /></IconBtn>}>
               <DropdownMenuItem onSelect={() => setEditing(true)}><Pencil className="h-3.5 w-3.5" /> Rename</DropdownMenuItem>
@@ -227,9 +232,19 @@ export function ProjectNode({
       {open && (
         <div>
           {envs.length > 0 && (
-            <div className="mt-1 flex items-center gap-1 px-3 text-[10px] uppercase tracking-wide text-muted-foreground">
+            <div className="mt-1 flex flex-wrap items-center gap-1 px-3 text-[10px] uppercase tracking-wide text-muted-foreground">
               <Globe className="h-3 w-3" />
-              <span>{envs.map((e) => e.name).join(' · ')}</span>
+              {envs.map((e) => (
+                <button
+                  key={e.path}
+                  type="button"
+                  onClick={() => setEditingEnvPath(e.path)}
+                  className="rounded px-1 hover:bg-accent hover:text-foreground"
+                  title="Edit environment"
+                >
+                  {e.name}
+                </button>
+              ))}
             </div>
           )}
           {folders.map((f) => <FolderNode key={f.path} folder={f} depth={1} />)}
@@ -249,6 +264,14 @@ export function ProjectNode({
         name={name}
         onConfirm={() => deleteProject(path)}
       />
+      <NewEnvironmentDialog open={newEnvOpen} onClose={() => setNewEnvOpen(false)} projectPath={path} />
+      {editingEnvPath && (
+        <EditEnvironmentDialog
+          open={editingEnvPath !== null}
+          onClose={() => setEditingEnvPath(null)}
+          envPath={editingEnvPath}
+        />
+      )}
     </div>
   );
 }
