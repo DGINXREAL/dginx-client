@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Send } from 'lucide-react';
 import { useTabsStore } from '@/renderer/state/tabsStore';
 import type { Auth, Body, HttpMethod, KeyValue, Request } from '@/shared/types';
 import { UrlBar } from './editor/UrlBar';
@@ -21,6 +22,7 @@ export function RequestEditor() {
   const tabs = useTabsStore((s) => s.tabs);
   const activePath = useTabsStore((s) => s.activePath);
   const update = useTabsStore((s) => s.update);
+  const send = useTabsStore((s) => s.send);
   const [section, setSection] = useState<Section>('params');
 
   const tab = activePath ? tabs.find((t) => t.path === activePath) ?? null : null;
@@ -35,15 +37,29 @@ export function RequestEditor() {
 
   const r = tab.draft;
   const setPatch = (patch: Partial<Request>) => update(tab.path, patch);
+  const handleSend = () => { void send(tab.path); };
 
   return (
     <div className="flex h-full flex-col gap-3 p-3">
-      <UrlBar
-        method={r.method ?? 'GET'}
-        url={r.url}
-        onMethodChange={(m: HttpMethod) => setPatch({ method: m })}
-        onUrlChange={(u) => setPatch({ url: u })}
-      />
+      <div className="flex gap-2">
+        <div className="flex-1">
+          <UrlBar
+            method={r.method ?? 'GET'}
+            url={r.url}
+            onMethodChange={(m: HttpMethod) => setPatch({ method: m })}
+            onUrlChange={(u) => setPatch({ url: u })}
+          />
+        </div>
+        <button
+          type="button"
+          onClick={handleSend}
+          disabled={tab.sending || !r.url.trim()}
+          className="inline-flex h-9 items-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:opacity-90 disabled:opacity-50"
+        >
+          <Send className="h-3.5 w-3.5" />
+          {tab.sending ? 'Sending…' : 'Send'}
+        </button>
+      </div>
       <div className="flex gap-1 border-b border-border">
         {SECTIONS.map((s) => (
           <button

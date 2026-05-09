@@ -3,6 +3,7 @@ import { ThemeToggle } from './ThemeToggle';
 import { Sidebar } from './Sidebar';
 import { TabBar } from './TabBar';
 import { RequestEditor } from './RequestEditor';
+import { ResponseViewer } from './ResponseViewer';
 
 export function AppShell() {
   return (
@@ -31,8 +32,8 @@ export function AppShell() {
               </Panel>
               <PanelResizeHandle className="h-px bg-border data-[resize-handle-state=hover]:bg-ring" />
               <Panel defaultSize={50} minSize={20}>
-                <section data-testid="app-response" className="h-full overflow-auto p-3 text-sm text-muted-foreground">
-                  Response viewer (placeholder)
+                <section data-testid="app-response" className="h-full">
+                  <ResponseViewer />
                 </section>
               </Panel>
             </PanelGroup>
