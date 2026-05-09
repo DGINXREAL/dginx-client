@@ -1,24 +1,35 @@
 import { Globe } from 'lucide-react';
 import { useEnvStore } from '@/renderer/state/envStore';
 import { useWorkspaceStore } from '@/renderer/state/workspaceStore';
+import { useTabsStore } from '@/renderer/state/tabsStore';
 
 export function EnvSelector() {
   const activeName = useEnvStore((s) => s.activeName);
   const setActive = useEnvStore((s) => s.setActive);
   const workspace = useWorkspaceStore((s) => s.workspace);
+  const activePath = useTabsStore((s) => s.activePath);
 
-  // Collect distinct env names across all projects.
-  const allNames = new Set<string>();
-  workspace?.projects.forEach((p) => p.environments.forEach((e) => allNames.add(e.name)));
-  const names = Array.from(allNames).sort();
+  const project = activePath
+    ? workspace?.projects.find((p) => activePath.startsWith(p.path + '/'))
+    : null;
+
+  const names = project
+    ? project.environments.map((e) => e.name).sort()
+    : [];
+
+  const disabled = !project;
 
   return (
-    <label className="inline-flex h-9 items-center gap-1.5 rounded-md border border-border bg-background px-2 text-xs">
+    <label
+      className="inline-flex h-9 items-center gap-1.5 rounded-md border border-border bg-background px-2 text-xs"
+      title={project ? `Environments for ${project.name}` : 'Open a request to pick an environment'}
+    >
       <Globe className="h-3.5 w-3.5 text-muted-foreground" />
       <select
-        value={activeName ?? ''}
+        value={names.includes(activeName ?? '') ? activeName ?? '' : ''}
         onChange={(e) => setActive(e.target.value || null)}
-        className="bg-transparent outline-none"
+        disabled={disabled}
+        className="bg-transparent outline-none disabled:opacity-50"
       >
         <option value="">No env</option>
         {names.map((n) => <option key={n} value={n}>{n}</option>)}
