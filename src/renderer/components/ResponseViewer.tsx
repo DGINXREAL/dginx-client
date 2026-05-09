@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { CheckCircle2, AlertCircle, Loader2, Copy, Check } from 'lucide-react';
+import { CheckCircle2, AlertCircle, Loader2, Copy, Check, WrapText } from 'lucide-react';
 import { useTabsStore } from '@/renderer/state/tabsStore';
 import type { Header, RunResult } from '@/shared/types';
 import { cn } from '@/renderer/lib/cn';
+import { CodeEditor } from './editor/CodeEditor';
 
 type View = 'body' | 'headers';
 
@@ -45,6 +46,7 @@ function HeaderList({ headers }: { headers: Header[] }) {
 function SuccessView({ result }: { result: Extract<RunResult, { ok: true }> }) {
   const [view, setView] = useState<View>('body');
   const [copied, setCopied] = useState(false);
+  const [wrap, setWrap] = useState(true);
   const { pretty, isJson } = tryPrettyJson(result.body);
 
   const handleCopy = async () => {
@@ -69,9 +71,21 @@ function SuccessView({ result }: { result: Extract<RunResult, { ok: true }> }) {
         <span className="text-muted-foreground">{formatSize(result.sizeBytes)}</span>
         <button
           type="button"
+          onClick={() => setWrap((v) => !v)}
+          aria-label="Toggle line wrap"
+          title={wrap ? 'Wrap: on' : 'Wrap: off'}
+          className={cn(
+            'ml-auto inline-flex items-center gap-1 rounded px-2 py-0.5',
+            wrap ? 'bg-accent text-foreground' : 'text-muted-foreground hover:bg-accent hover:text-foreground',
+          )}
+        >
+          <WrapText className="h-3 w-3" />
+        </button>
+        <button
+          type="button"
           onClick={() => void handleCopy()}
           aria-label="Copy response body"
-          className="ml-auto inline-flex items-center gap-1 rounded px-2 py-0.5 text-muted-foreground hover:bg-accent hover:text-foreground"
+          className="inline-flex items-center gap-1 rounded px-2 py-0.5 text-muted-foreground hover:bg-accent hover:text-foreground"
         >
           {copied ? <Check className="h-3 w-3 text-emerald-500" /> : <Copy className="h-3 w-3" />}
           <span>{copied ? 'Copied' : 'Copy'}</span>
@@ -92,13 +106,21 @@ function SuccessView({ result }: { result: Extract<RunResult, { ok: true }> }) {
           </button>
         ))}
       </div>
-      <div className="flex-1 overflow-auto p-3">
+      <div className="flex-1 min-h-0">
         {view === 'body' && (
           result.isBinary
-            ? <div className="text-xs text-muted-foreground">Binary response — {formatSize(result.sizeBytes)}.</div>
-            : <pre className="whitespace-pre-wrap break-all font-mono text-xs">{isJson ? pretty : result.body}</pre>
+            ? <div className="p-3 text-xs text-muted-foreground">Binary response — {formatSize(result.sizeBytes)}.</div>
+            : <CodeEditor
+                value={isJson ? pretty : result.body}
+                language={isJson ? 'json' : 'text'}
+                wrap={wrap}
+              />
         )}
-        {view === 'headers' && <HeaderList headers={result.headers} />}
+        {view === 'headers' && (
+          <div className="overflow-auto p-3">
+            <HeaderList headers={result.headers} />
+          </div>
+        )}
       </div>
     </div>
   );
