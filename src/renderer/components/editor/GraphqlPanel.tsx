@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Wand2, WrapText } from 'lucide-react';
 import { CodeEditor } from './CodeEditor';
 import { jsonFormat } from './jsonFormat';
+import { graphqlFormat } from './graphqlFormat';
 import { cn } from '@/renderer/lib/cn';
 
 interface Props {
@@ -11,18 +12,33 @@ interface Props {
   onVariablesChange: (v: string) => void;
 }
 
+const formatButtonClass =
+  'inline-flex items-center gap-1 rounded-md border border-border px-2 py-1 text-xs text-muted-foreground hover:bg-accent hover:text-foreground';
+
 export function GraphqlPanel({ query, variables, onQueryChange, onVariablesChange }: Props) {
   const [wrap, setWrap] = useState(true);
-  const [formatError, setFormatError] = useState<string | null>(null);
+  const [queryError, setQueryError] = useState<string | null>(null);
+  const [variablesError, setVariablesError] = useState<string | null>(null);
 
-  const handleFormat = () => {
+  const handleFormatQuery = () => {
+    const r = graphqlFormat(query);
+    if (r.ok) {
+      onQueryChange(r.value);
+      setQueryError(null);
+    } else {
+      setQueryError('Invalid GraphQL');
+      setTimeout(() => setQueryError(null), 1500);
+    }
+  };
+
+  const handleFormatVariables = () => {
     const r = jsonFormat(variables);
     if (r.ok) {
       onVariablesChange(r.value);
-      setFormatError(null);
+      setVariablesError(null);
     } else {
-      setFormatError('Invalid JSON');
-      setTimeout(() => setFormatError(null), 1500);
+      setVariablesError('Invalid JSON');
+      setTimeout(() => setVariablesError(null), 1500);
     }
   };
 
@@ -44,7 +60,18 @@ export function GraphqlPanel({ query, variables, onQueryChange, onVariablesChang
       </div>
 
       <div className="flex flex-1 min-h-0 flex-col gap-1">
-        <span className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">Query</span>
+        <div className="flex items-center justify-between">
+          <span className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">Query</span>
+          <button
+            type="button"
+            onClick={handleFormatQuery}
+            aria-label="Format GraphQL"
+            className={formatButtonClass}
+          >
+            <Wand2 className="h-3 w-3" />
+            <span>{queryError ?? 'Format'}</span>
+          </button>
+        </div>
         <div className="flex-1 min-h-0">
           <CodeEditor
             value={query}
@@ -63,12 +90,12 @@ export function GraphqlPanel({ query, variables, onQueryChange, onVariablesChang
           </span>
           <button
             type="button"
-            onClick={handleFormat}
+            onClick={handleFormatVariables}
             aria-label="Format JSON"
-            className="inline-flex items-center gap-1 rounded-md border border-border px-2 py-1 text-xs text-muted-foreground hover:bg-accent hover:text-foreground"
+            className={formatButtonClass}
           >
             <Wand2 className="h-3 w-3" />
-            <span>{formatError ?? 'Format'}</span>
+            <span>{variablesError ?? 'Format'}</span>
           </button>
         </div>
         <div className="flex-1 min-h-0">

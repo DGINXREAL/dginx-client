@@ -60,6 +60,7 @@
     "clsx": "^2.1.1",
     "cm6-graphql": "^0.2.1",
     "electron-squirrel-startup": "^1.0.1",
+    "graphql": "^16.14.0",
     "lucide-react": "^1.14.0",
     "react": "^19.2.6",
     "react-dom": "^19.2.6",
