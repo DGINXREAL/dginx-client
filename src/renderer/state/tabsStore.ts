@@ -1,12 +1,14 @@
 import { create } from 'zustand';
 import { api } from '@/renderer/lib/api';
-import type { Request } from '@/shared/types';
+import type { Request, RunResult } from '@/shared/types';
 
 export interface Tab {
   path: string;
   draft: Request;
   saved: Request;
   dirty: boolean;
+  response: RunResult | null;
+  sending: boolean;
 }
 
 export type OpenResult =
@@ -23,6 +25,7 @@ interface TabsState {
   update: (path: string, patch: Partial<Request>) => void;
   save: (path: string) => Promise<void>;
   saveAll: () => Promise<void>;
+  send: (path: string) => Promise<RunResult | null>;
 }
 
 const SAVE_DEBOUNCE_MS = 500;
@@ -58,7 +61,17 @@ export const useTabsStore = create<TabsState>((set, get) => ({
     if (!result.ok) return { ok: false, kind: result.kind, message: result.message };
     const request = result.request;
     set({
-      tabs: [...get().tabs, { path, draft: request, saved: request, dirty: false }],
+      tabs: [
+        ...get().tabs,
+        {
+          path,
+          draft: request,
+          saved: request,
+          dirty: false,
+          response: request.lastResponse ?? null,
+          sending: false,
+        },
+      ],
       activePath: path,
     });
     return { ok: true };
@@ -109,5 +122,32 @@ export const useTabsStore = create<TabsState>((set, get) => ({
   saveAll: async () => {
     const dirty = get().tabs.filter((t) => t.dirty).map((t) => t.path);
     await Promise.all(dirty.map((p) => get().save(p)));
+  },
+
+  send: async (path) => {
+    const tab = get().tabs.find((t) => t.path === path);
+    if (!tab) return null;
+    cancelTimer(path);
+    set({
+      tabs: get().tabs.map((t) =>
+        t.path === path ? { ...t, sending: true } : t,
+      ),
+    });
+    const result = await api.requests.send(path, tab.draft);
+    set({
+      tabs: get().tabs.map((t) => {
+        if (t.path !== path) return t;
+        const updatedDraft = { ...t.draft, lastResponse: result };
+        return {
+          ...t,
+          draft: updatedDraft,
+          saved: updatedDraft,
+          dirty: false,
+          response: result,
+          sending: false,
+        };
+      }),
+    });
+    return result;
   },
 }));
