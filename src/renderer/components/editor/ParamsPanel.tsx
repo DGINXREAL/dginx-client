@@ -4,8 +4,9 @@ import { KeyValueRows } from './KeyValueRows';
 interface Props {
   value: KeyValue[];
   onChange: (rows: KeyValue[]) => void;
+  envVars?: Record<string, string>;
 }
 
-export function ParamsPanel({ value, onChange }: Props) {
-  return <KeyValueRows rows={value} onChange={onChange} keyPlaceholder="param" valuePlaceholder="value" />;
+export function ParamsPanel({ value, onChange, envVars }: Props) {
+  return <KeyValueRows rows={value} onChange={onChange} envVars={envVars} keyPlaceholder="param" valuePlaceholder="value" />;
 }

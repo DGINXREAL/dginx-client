@@ -9,6 +9,7 @@ import { AuthPanel } from './editor/AuthPanel';
 import { BodyPanel } from './editor/BodyPanel';
 import { GraphqlPanel } from './editor/GraphqlPanel';
 import { EnvSelector } from './EnvSelector';
+import { useActiveEnvVars } from '@/renderer/lib/useActiveEnvVars';
 import { cn } from '@/renderer/lib/cn';
 
 type Section = 'params' | 'headers' | 'auth' | 'body';
@@ -18,6 +19,7 @@ export function RequestEditor() {
   const activePath = useTabsStore((s) => s.activePath);
   const update = useTabsStore((s) => s.update);
   const send = useTabsStore((s) => s.send);
+  const envVars = useActiveEnvVars();
   const [section, setSection] = useState<Section>('params');
 
   const tab = activePath ? tabs.find((t) => t.path === activePath) ?? null : null;
@@ -52,6 +54,7 @@ export function RequestEditor() {
             onMethodChange={(m: HttpMethod) => setPatch({ method: m })}
             onUrlChange={(u) => setPatch({ url: u })}
             methodDisabled={isGraphql}
+            envVars={envVars}
           />
         </div>
         <EnvSelector />
@@ -84,16 +87,16 @@ export function RequestEditor() {
       </div>
       <div className="flex-1 overflow-auto">
         {section === 'params' && (
-          <ParamsPanel value={r.params} onChange={(rows: KeyValue[]) => setPatch({ params: rows })} />
+          <ParamsPanel value={r.params} onChange={(rows: KeyValue[]) => setPatch({ params: rows })} envVars={envVars} />
         )}
         {section === 'headers' && (
-          <HeadersPanel value={r.headers} onChange={(rows: KeyValue[]) => setPatch({ headers: rows })} />
+          <HeadersPanel value={r.headers} onChange={(rows: KeyValue[]) => setPatch({ headers: rows })} envVars={envVars} />
         )}
         {section === 'auth' && (
-          <AuthPanel value={r.auth} onChange={(a: Auth) => setPatch({ auth: a })} />
+          <AuthPanel value={r.auth} onChange={(a: Auth) => setPatch({ auth: a })} envVars={envVars} />
         )}
         {section === 'body' && !isGraphql && (
-          <BodyPanel value={r.body} onChange={(b: Body) => setPatch({ body: b })} />
+          <BodyPanel value={r.body} onChange={(b: Body) => setPatch({ body: b })} envVars={envVars} />
         )}
         {section === 'body' && isGraphql && (
           <GraphqlPanel
@@ -101,6 +104,7 @@ export function RequestEditor() {
             variables={r.graphql?.variables ?? ''}
             onQueryChange={(q) => setPatch({ graphql: { query: q, variables: r.graphql?.variables ?? '' } })}
             onVariablesChange={(v) => setPatch({ graphql: { query: r.graphql?.query ?? '', variables: v } })}
+            envVars={envVars}
           />
         )}
       </div>

@@ -1,11 +1,13 @@
 import { Trash2, Plus } from 'lucide-react';
 import type { KeyValue } from '@/shared/types';
+import { VariableTooltip } from '@/renderer/components/ui/VariableTooltip';
 
 interface Props {
   rows: KeyValue[];
   onChange: (rows: KeyValue[]) => void;
   keyPlaceholder?: string;
   valuePlaceholder?: string;
+  envVars?: Record<string, string>;
 }
 
 const emptyRow = (): KeyValue => ({ key: '', value: '', enabled: true });
@@ -15,6 +17,7 @@ export function KeyValueRows({
   onChange,
   keyPlaceholder = 'Key',
   valuePlaceholder = 'Value',
+  envVars = {},
 }: Props) {
   const replaceAt = (i: number, next: KeyValue) =>
     onChange(rows.map((r, idx) => idx === i ? next : r));
@@ -36,20 +39,24 @@ export function KeyValueRows({
             onChange={(e) => replaceAt(i, { ...row, enabled: e.target.checked })}
             aria-label="enabled"
           />
-          <input
-            type="text"
-            value={row.key}
-            onChange={(e) => replaceAt(i, { ...row, key: e.target.value })}
-            placeholder={keyPlaceholder}
-            className="h-8 flex-1 rounded-md border border-border bg-background px-2 font-mono text-xs"
-          />
-          <input
-            type="text"
-            value={row.value}
-            onChange={(e) => replaceAt(i, { ...row, value: e.target.value })}
-            placeholder={valuePlaceholder}
-            className="h-8 flex-[2] rounded-md border border-border bg-background px-2 font-mono text-xs"
-          />
+          <VariableTooltip className="flex-1" text={row.key} vars={envVars}>
+            <input
+              type="text"
+              value={row.key}
+              onChange={(e) => replaceAt(i, { ...row, key: e.target.value })}
+              placeholder={keyPlaceholder}
+              className="h-8 w-full rounded-md border border-border bg-background px-2 font-mono text-xs"
+            />
+          </VariableTooltip>
+          <VariableTooltip className="flex-[2]" text={row.value} vars={envVars}>
+            <input
+              type="text"
+              value={row.value}
+              onChange={(e) => replaceAt(i, { ...row, value: e.target.value })}
+              placeholder={valuePlaceholder}
+              className="h-8 w-full rounded-md border border-border bg-background px-2 font-mono text-xs"
+            />
+          </VariableTooltip>
           <button
             type="button"
             onClick={() => removeAt(i)}

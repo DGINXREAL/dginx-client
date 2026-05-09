@@ -8,6 +8,7 @@ import { cn } from '@/renderer/lib/cn';
 interface Props {
   value: Body;
   onChange: (b: Body) => void;
+  envVars?: Record<string, string>;
 }
 
 const TYPES: Array<{ key: Body['type']; label: string }> = [
@@ -16,7 +17,7 @@ const TYPES: Array<{ key: Body['type']; label: string }> = [
   { key: 'text', label: 'Text' },
 ];
 
-export function BodyPanel({ value, onChange }: Props) {
+export function BodyPanel({ value, onChange, envVars }: Props) {
   const [wrap, setWrap] = useState(true);
   const [formatError, setFormatError] = useState<string | null>(null);
 
@@ -89,6 +90,7 @@ export function BodyPanel({ value, onChange }: Props) {
             onChange={(v) => onChange({ type: value.type, content: v })}
             language={value.type === 'json' ? 'json' : 'text'}
             wrap={wrap}
+            envVars={envVars}
             placeholder={value.type === 'json' ? '{ "key": "value" }' : 'Plain text body'}
           />
         </div>

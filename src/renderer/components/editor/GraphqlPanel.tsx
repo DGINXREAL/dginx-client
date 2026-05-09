@@ -10,12 +10,13 @@ interface Props {
   variables: string;
   onQueryChange: (q: string) => void;
   onVariablesChange: (v: string) => void;
+  envVars?: Record<string, string>;
 }
 
 const formatButtonClass =
   'inline-flex items-center gap-1 rounded-md border border-border px-2 py-1 text-xs text-muted-foreground hover:bg-accent hover:text-foreground';
 
-export function GraphqlPanel({ query, variables, onQueryChange, onVariablesChange }: Props) {
+export function GraphqlPanel({ query, variables, onQueryChange, onVariablesChange, envVars }: Props) {
   const [wrap, setWrap] = useState(true);
   const [queryError, setQueryError] = useState<string | null>(null);
   const [variablesError, setVariablesError] = useState<string | null>(null);
@@ -78,6 +79,7 @@ export function GraphqlPanel({ query, variables, onQueryChange, onVariablesChang
             onChange={onQueryChange}
             language="graphql"
             wrap={wrap}
+            envVars={envVars}
             placeholder="query Example { user(id: 1) { name email } }"
           />
         </div>
@@ -104,6 +106,7 @@ export function GraphqlPanel({ query, variables, onQueryChange, onVariablesChang
             onChange={onVariablesChange}
             language="json"
             wrap={wrap}
+            envVars={envVars}
             placeholder='{ "id": 1 }'
           />
         </div>

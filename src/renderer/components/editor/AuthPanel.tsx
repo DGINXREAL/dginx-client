@@ -1,8 +1,10 @@
 import type { Auth } from '@/shared/types';
+import { VariableTooltip } from '@/renderer/components/ui/VariableTooltip';
 
 interface Props {
   value: Auth;
   onChange: (a: Auth) => void;
+  envVars?: Record<string, string>;
 }
 
 const TYPES: Array<{ key: Auth['type']; label: string }> = [
@@ -12,7 +14,9 @@ const TYPES: Array<{ key: Auth['type']; label: string }> = [
   { key: 'api-key', label: 'API key' },
 ];
 
-export function AuthPanel({ value, onChange }: Props) {
+const fieldClass = 'mt-1 block h-9 w-full rounded-md border border-border bg-background px-2 font-mono text-xs';
+
+export function AuthPanel({ value, onChange, envVars = {} }: Props) {
   const setType = (t: Auth['type']) => {
     if (t === value.type) return;
     switch (t) {
@@ -40,33 +44,39 @@ export function AuthPanel({ value, onChange }: Props) {
       {value.type === 'bearer' && (
         <label className="block text-xs text-muted-foreground">
           Token
-          <input
-            type="text"
-            value={value.token}
-            onChange={(e) => onChange({ type: 'bearer', token: e.target.value })}
-            className="mt-1 block h-9 w-full rounded-md border border-border bg-background px-2 font-mono text-xs"
-          />
+          <VariableTooltip text={value.token} vars={envVars}>
+            <input
+              type="text"
+              value={value.token}
+              onChange={(e) => onChange({ type: 'bearer', token: e.target.value })}
+              className={fieldClass}
+            />
+          </VariableTooltip>
         </label>
       )}
       {value.type === 'basic' && (
         <div className="grid grid-cols-2 gap-2">
           <label className="block text-xs text-muted-foreground">
             Username
-            <input
-              type="text"
-              value={value.username}
-              onChange={(e) => onChange({ type: 'basic', username: e.target.value, password: value.password })}
-              className="mt-1 block h-9 w-full rounded-md border border-border bg-background px-2 font-mono text-xs"
-            />
+            <VariableTooltip text={value.username} vars={envVars}>
+              <input
+                type="text"
+                value={value.username}
+                onChange={(e) => onChange({ type: 'basic', username: e.target.value, password: value.password })}
+                className={fieldClass}
+              />
+            </VariableTooltip>
           </label>
           <label className="block text-xs text-muted-foreground">
             Password
-            <input
-              type="password"
-              value={value.password}
-              onChange={(e) => onChange({ type: 'basic', username: value.username, password: e.target.value })}
-              className="mt-1 block h-9 w-full rounded-md border border-border bg-background px-2 font-mono text-xs"
-            />
+            <VariableTooltip text={value.password} vars={envVars}>
+              <input
+                type="password"
+                value={value.password}
+                onChange={(e) => onChange({ type: 'basic', username: value.username, password: e.target.value })}
+                className={fieldClass}
+              />
+            </VariableTooltip>
           </label>
         </div>
       )}
@@ -74,21 +84,25 @@ export function AuthPanel({ value, onChange }: Props) {
         <div className="grid grid-cols-3 gap-2">
           <label className="block text-xs text-muted-foreground">
             Key
-            <input
-              type="text"
-              value={value.key}
-              onChange={(e) => onChange({ ...value, key: e.target.value })}
-              className="mt-1 block h-9 w-full rounded-md border border-border bg-background px-2 font-mono text-xs"
-            />
+            <VariableTooltip text={value.key} vars={envVars}>
+              <input
+                type="text"
+                value={value.key}
+                onChange={(e) => onChange({ ...value, key: e.target.value })}
+                className={fieldClass}
+              />
+            </VariableTooltip>
           </label>
           <label className="block text-xs text-muted-foreground">
             Value
-            <input
-              type="text"
-              value={value.value}
-              onChange={(e) => onChange({ ...value, value: e.target.value })}
-              className="mt-1 block h-9 w-full rounded-md border border-border bg-background px-2 font-mono text-xs"
-            />
+            <VariableTooltip text={value.value} vars={envVars}>
+              <input
+                type="text"
+                value={value.value}
+                onChange={(e) => onChange({ ...value, value: e.target.value })}
+                className={fieldClass}
+              />
+            </VariableTooltip>
           </label>
           <label className="block text-xs text-muted-foreground">
             In

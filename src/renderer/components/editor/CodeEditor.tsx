@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import CodeMirrorReact from '@uiw/react-codemirror';
-import { EditorView } from '@codemirror/view';
+import { EditorView, hoverTooltip } from '@codemirror/view';
 import { json, jsonParseLinter } from '@codemirror/lang-json';
 import { graphql } from 'cm6-graphql';
 import { linter } from '@codemirror/lint';
@@ -17,6 +17,8 @@ interface Props {
   wrap?: boolean;
   className?: string;
   placeholder?: string;
+  /** When provided, hovering a {{var}} token shows a tooltip with the resolved value. */
+  envVars?: Record<string, string>;
 }
 
 const useIsDark = (): boolean => {
@@ -33,7 +35,53 @@ const useIsDark = (): boolean => {
   return theme === 'dark' || (theme === 'system' && systemDark);
 };
 
-export function CodeEditor({ value, onChange, language, wrap = true, className, placeholder }: Props) {
+const PLACEHOLDER = /\{\{(\w+)\}\}/g;
+
+const buildVariableHover = (vars: Record<string, string>) =>
+  hoverTooltip((view, pos) => {
+    const line = view.state.doc.lineAt(pos);
+    const text = line.text;
+    const offset = pos - line.from;
+    PLACEHOLDER.lastIndex = 0;
+    let m: RegExpExecArray | null;
+    while ((m = PLACEHOLDER.exec(text)) !== null) {
+      const start = m.index;
+      const end = m.index + m[0].length;
+      if (offset >= start && offset <= end) {
+        const name = m[1];
+        const value = vars[name];
+        return {
+          pos: line.from + start,
+          end: line.from + end,
+          above: true,
+          create() {
+            const dom = document.createElement('div');
+            dom.className = 'cm-var-tooltip';
+            dom.style.padding = '6px 8px';
+            dom.style.fontFamily = 'ui-monospace, SFMono-Regular, Menlo, monospace';
+            dom.style.fontSize = '12px';
+            dom.style.borderRadius = '6px';
+            dom.style.border = '1px solid hsl(var(--border))';
+            dom.style.backgroundColor = 'hsl(var(--background))';
+            dom.style.color = 'hsl(var(--foreground))';
+            dom.style.maxWidth = '420px';
+            dom.style.whiteSpace = 'pre-wrap';
+            dom.style.wordBreak = 'break-all';
+            if (value !== undefined) {
+              dom.textContent = `${name}: ${value}`;
+            } else {
+              dom.textContent = `${name}: unresolved`;
+              dom.style.color = 'hsl(0 84% 60%)';
+            }
+            return { dom };
+          },
+        };
+      }
+    }
+    return null;
+  });
+
+export function CodeEditor({ value, onChange, language, wrap = true, className, placeholder, envVars }: Props) {
   const isDark = useIsDark();
   const readOnly = onChange === undefined;
 
@@ -46,8 +94,9 @@ export function CodeEditor({ value, onChange, language, wrap = true, className, 
       exts.push(graphql());
     }
     if (wrap) exts.push(EditorView.lineWrapping);
+    if (envVars) exts.push(buildVariableHover(envVars));
     return exts;
-  }, [language, wrap]);
+  }, [language, wrap, envVars]);
 
   return (
     <CodeMirrorReact
