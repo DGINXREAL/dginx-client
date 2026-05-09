@@ -1,0 +1,113 @@
+import { create } from 'zustand';
+import { api } from '@/renderer/lib/api';
+import type { Request } from '@/shared/types';
+
+export interface Tab {
+  path: string;
+  draft: Request;
+  saved: Request;
+  dirty: boolean;
+}
+
+export type OpenResult =
+  | { ok: true }
+  | { ok: false; kind: string; message: string };
+
+interface TabsState {
+  tabs: Tab[];
+  activePath: string | null;
+
+  open: (path: string) => Promise<OpenResult>;
+  close: (path: string) => void;
+  setActive: (path: string) => void;
+  update: (path: string, patch: Partial<Request>) => void;
+  save: (path: string) => Promise<void>;
+  saveAll: () => Promise<void>;
+}
+
+const SAVE_DEBOUNCE_MS = 500;
+
+const saveTimers: Map<string, ReturnType<typeof setTimeout>> = new Map();
+
+const cancelTimer = (path: string) => {
+  const t = saveTimers.get(path);
+  if (t) clearTimeout(t);
+  saveTimers.delete(path);
+};
+
+const scheduleSave = (path: string) => {
+  cancelTimer(path);
+  const t = setTimeout(() => {
+    saveTimers.delete(path);
+    void useTabsStore.getState().save(path);
+  }, SAVE_DEBOUNCE_MS);
+  saveTimers.set(path, t);
+};
+
+export const useTabsStore = create<TabsState>((set, get) => ({
+  tabs: [],
+  activePath: null,
+
+  open: async (path) => {
+    const existing = get().tabs.find((t) => t.path === path);
+    if (existing) {
+      set({ activePath: path });
+      return { ok: true };
+    }
+    const result = await api.requests.read(path);
+    if (!result.ok) return { ok: false, kind: result.kind, message: result.message };
+    const request = result.request;
+    set({
+      tabs: [...get().tabs, { path, draft: request, saved: request, dirty: false }],
+      activePath: path,
+    });
+    return { ok: true };
+  },
+
+  close: (path) => {
+    cancelTimer(path);
+    const tabs = get().tabs;
+    const idx = tabs.findIndex((t) => t.path === path);
+    if (idx === -1) return;
+    const next = [...tabs.slice(0, idx), ...tabs.slice(idx + 1)];
+    let activePath = get().activePath;
+    if (activePath === path) {
+      activePath = next[idx]?.path ?? next[idx - 1]?.path ?? null;
+    }
+    set({ tabs: next, activePath });
+  },
+
+  setActive: (path) => {
+    if (get().tabs.some((t) => t.path === path)) {
+      set({ activePath: path });
+    }
+  },
+
+  update: (path, patch) => {
+    set({
+      tabs: get().tabs.map((t) =>
+        t.path === path ? { ...t, draft: { ...t.draft, ...patch }, dirty: true } : t,
+      ),
+    });
+    scheduleSave(path);
+  },
+
+  save: async (path) => {
+    const tab = get().tabs.find((t) => t.path === path);
+    if (!tab || !tab.dirty) return;
+    cancelTimer(path);
+    const draft = tab.draft;
+    const r = await api.requests.update(path, draft);
+    if (!r.ok) return;
+    set({
+      tabs: get().tabs.map((t) =>
+        t.path === path ? { ...t, saved: draft, dirty: false } : t,
+      ),
+    });
+  },
+
+  saveAll: async () => {
+    const dirty = get().tabs.filter((t) => t.dirty).map((t) => t.path);
+    await Promise.all(dirty.map((p) => get().save(p)));
+  },
+}));
