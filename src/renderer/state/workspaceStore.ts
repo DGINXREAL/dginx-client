@@ -10,9 +10,13 @@ import type {
 let refreshTimer: ReturnType<typeof setTimeout> | null = null;
 const scheduleRefresh = () => {
   if (refreshTimer) clearTimeout(refreshTimer);
-  refreshTimer = setTimeout(() => {
+  refreshTimer = setTimeout(async () => {
     refreshTimer = null;
-    void useWorkspaceStore.getState().refresh();
+    await useWorkspaceStore.getState().refresh();
+    // Lazy import to avoid a static circular dependency between workspace
+    // and tabs stores. By the time this fires, both modules have loaded.
+    const { useTabsStore } = await import('./tabsStore');
+    await useTabsStore.getState().refreshAllFromDisk();
   }, 300);
 };
 

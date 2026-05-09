@@ -28,6 +28,10 @@ interface TabsState {
   save: (path: string) => Promise<void>;
   saveAll: () => Promise<void>;
   send: (path: string) => Promise<RunResult | null>;
+  /** Re-read each open tab's file from disk. Clean tabs are updated in place;
+   *  dirty tabs keep the user's draft. Tabs whose file is gone are left
+   *  alone — saves will surface the error. */
+  refreshAllFromDisk: () => Promise<void>;
 }
 
 const SAVE_DEBOUNCE_MS = 500;
@@ -159,5 +163,23 @@ export const useTabsStore = create<TabsState>((set, get) => ({
       }),
     });
     return result;
+  },
+
+  refreshAllFromDisk: async () => {
+    const paths = get().tabs.filter((t) => !t.dirty).map((t) => t.path);
+    for (const path of paths) {
+      const r = await api.requests.read(path);
+      if (!r.ok) continue;
+      const fresh = r.request;
+      const stillClean = !get().tabs.find((t) => t.path === path)?.dirty;
+      if (!stillClean) continue;
+      set({
+        tabs: get().tabs.map((t) =>
+          t.path === path
+            ? { ...t, draft: fresh, saved: fresh, response: fresh.lastResponse ?? t.response }
+            : t,
+        ),
+      });
+    }
   },
 }));
