@@ -2,8 +2,18 @@ import type {
   Workspace,
   OpenWorkspaceResult,
   CrudResult,
+  CrudErrorKind,
   NewRequestInput,
+  Request,
 } from './types';
+
+export type ReadRequestResult =
+  | { ok: true; request: Request }
+  | { ok: false; kind: CrudErrorKind; message: string };
+
+export type UpdateRequestResult =
+  | { ok: true; path: string }
+  | { ok: false; kind: CrudErrorKind; message: string };
 
 export interface DginxApi {
   ping: () => Promise<'pong'>;
@@ -31,10 +41,18 @@ export interface DginxApi {
     create: (parentPath: string, input: NewRequestInput) => Promise<CrudResult>;
     rename: (path: string, newName: string) => Promise<CrudResult>;
     delete: (path: string) => Promise<CrudResult>;
+    read: (path: string) => Promise<ReadRequestResult>;
+    update: (path: string, request: Request) => Promise<UpdateRequestResult>;
   };
 }
 
-export type { Workspace, OpenWorkspaceResult, CrudResult, NewRequestInput };
+export type {
+  Workspace,
+  OpenWorkspaceResult,
+  CrudResult,
+  NewRequestInput,
+  Request,
+};
 
 declare global {
   interface Window {

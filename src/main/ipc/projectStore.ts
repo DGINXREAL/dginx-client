@@ -4,7 +4,8 @@ import {
   createFolder, renameFolder, deleteFolder,
   createRequest, renameRequest, deleteRequest,
 } from '@/main/projectStore';
-import type { NewRequestInput } from '@/shared/types';
+import { readRequest, updateRequest } from '@/main/requestStore';
+import type { NewRequestInput, Request } from '@/shared/types';
 
 export const registerProjectStoreHandlers = () => {
   ipcMain.handle('projects.create', (_e, workspacePath: string, name: string) =>
@@ -27,4 +28,8 @@ export const registerProjectStoreHandlers = () => {
     renameRequest(path, newName));
   ipcMain.handle('requests.delete', (_e, path: string) =>
     deleteRequest(path));
+
+  ipcMain.handle('requests.read', (_e, path: string) => readRequest(path));
+  ipcMain.handle('requests.update', (_e, path: string, request: Request) =>
+    updateRequest(path, request));
 };
