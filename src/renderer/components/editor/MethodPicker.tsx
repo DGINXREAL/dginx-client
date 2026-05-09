@@ -15,14 +15,16 @@ const colorFor: Record<HttpMethod, string> = {
 interface Props {
   value: HttpMethod;
   onChange: (m: HttpMethod) => void;
+  disabled?: boolean;
 }
 
-export function MethodPicker({ value, onChange }: Props) {
+export function MethodPicker({ value, onChange, disabled = false }: Props) {
   return (
     <select
       value={value}
       onChange={(e) => onChange(e.target.value as HttpMethod)}
-      className={`h-9 rounded-md border border-border bg-background px-2 font-mono text-xs font-semibold uppercase ${colorFor[value]}`}
+      disabled={disabled}
+      className={`h-9 rounded-md border border-border bg-background px-2 font-mono text-xs font-semibold uppercase ${colorFor[value]} disabled:opacity-50`}
     >
       {METHODS.map((m) => <option key={m} value={m}>{m}</option>)}
     </select>

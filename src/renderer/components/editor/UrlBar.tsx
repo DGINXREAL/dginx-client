@@ -6,12 +6,13 @@ interface Props {
   url: string;
   onMethodChange: (m: HttpMethod) => void;
   onUrlChange: (u: string) => void;
+  methodDisabled?: boolean;
 }
 
-export function UrlBar({ method, url, onMethodChange, onUrlChange }: Props) {
+export function UrlBar({ method, url, onMethodChange, onUrlChange, methodDisabled = false }: Props) {
   return (
     <div className="flex gap-2">
-      <MethodPicker value={method} onChange={onMethodChange} />
+      <MethodPicker value={method} onChange={onMethodChange} disabled={methodDisabled} />
       <input
         type="text"
         value={url}

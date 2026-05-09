@@ -7,17 +7,11 @@ import { ParamsPanel } from './editor/ParamsPanel';
 import { HeadersPanel } from './editor/HeadersPanel';
 import { AuthPanel } from './editor/AuthPanel';
 import { BodyPanel } from './editor/BodyPanel';
-import { cn } from '@/renderer/lib/cn';
+import { GraphqlPanel } from './editor/GraphqlPanel';
 import { EnvSelector } from './EnvSelector';
+import { cn } from '@/renderer/lib/cn';
 
 type Section = 'params' | 'headers' | 'auth' | 'body';
-
-const SECTIONS: Array<{ key: Section; label: string }> = [
-  { key: 'params', label: 'Params' },
-  { key: 'headers', label: 'Headers' },
-  { key: 'auth', label: 'Auth' },
-  { key: 'body', label: 'Body' },
-];
 
 export function RequestEditor() {
   const tabs = useTabsStore((s) => s.tabs);
@@ -37,18 +31,27 @@ export function RequestEditor() {
   }
 
   const r = tab.draft;
+  const isGraphql = r.type === 'graphql';
   const setPatch = (patch: Partial<Request>) => update(tab.path, patch);
   const handleSend = () => { void send(tab.path); };
+
+  const sections: Array<{ key: Section; label: string }> = [
+    { key: 'params', label: 'Params' },
+    { key: 'headers', label: 'Headers' },
+    { key: 'auth', label: 'Auth' },
+    { key: 'body', label: isGraphql ? 'GraphQL' : 'Body' },
+  ];
 
   return (
     <div className="flex h-full flex-col gap-3 p-3">
       <div className="flex gap-2">
         <div className="flex-1">
           <UrlBar
-            method={r.method ?? 'GET'}
+            method={isGraphql ? 'POST' : (r.method ?? 'GET')}
             url={r.url}
             onMethodChange={(m: HttpMethod) => setPatch({ method: m })}
             onUrlChange={(u) => setPatch({ url: u })}
+            methodDisabled={isGraphql}
           />
         </div>
         <EnvSelector />
@@ -63,7 +66,7 @@ export function RequestEditor() {
         </button>
       </div>
       <div className="flex gap-1 border-b border-border">
-        {SECTIONS.map((s) => (
+        {sections.map((s) => (
           <button
             key={s.key}
             type="button"
@@ -89,8 +92,16 @@ export function RequestEditor() {
         {section === 'auth' && (
           <AuthPanel value={r.auth} onChange={(a: Auth) => setPatch({ auth: a })} />
         )}
-        {section === 'body' && (
+        {section === 'body' && !isGraphql && (
           <BodyPanel value={r.body} onChange={(b: Body) => setPatch({ body: b })} />
+        )}
+        {section === 'body' && isGraphql && (
+          <GraphqlPanel
+            query={r.graphql?.query ?? ''}
+            variables={r.graphql?.variables ?? ''}
+            onQueryChange={(q) => setPatch({ graphql: { query: q, variables: r.graphql?.variables ?? '' } })}
+            onVariablesChange={(v) => setPatch({ graphql: { query: r.graphql?.query ?? '', variables: v } })}
+          />
         )}
       </div>
     </div>
