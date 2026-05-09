@@ -135,6 +135,7 @@ const fillDefaults = (raw: unknown): Request => {
     headers: coerceKeyValueArray(r.headers),
     auth: coerceAuth(r.auth),
     body: coerceBody(r.body),
+    ...(r.verifySsl === false ? { verifySsl: false } : {}),
     ...(graphql ? { graphql } : {}),
     ...(lastResponse !== undefined ? { lastResponse } : {}),
   };

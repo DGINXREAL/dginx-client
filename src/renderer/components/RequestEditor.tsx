@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Send } from 'lucide-react';
+import { Send, ShieldCheck, ShieldOff } from 'lucide-react';
 import { useTabsStore } from '@/renderer/state/tabsStore';
 import type { Auth, Body, HttpMethod, KeyValue, Request } from '@/shared/types';
 import { UrlBar } from './editor/UrlBar';
@@ -58,6 +58,20 @@ export function RequestEditor() {
           />
         </div>
         <EnvSelector />
+        <button
+          type="button"
+          onClick={() => setPatch({ verifySsl: r.verifySsl === false ? undefined : false })}
+          aria-label={r.verifySsl === false ? 'SSL verification disabled' : 'SSL verification enabled'}
+          title={r.verifySsl === false ? 'SSL verification: OFF — click to re-enable' : 'SSL verification: ON — click to disable'}
+          className={cn(
+            'inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md border text-xs',
+            r.verifySsl === false
+              ? 'border-rose-500 bg-rose-500/10 text-rose-500 hover:bg-rose-500/20'
+              : 'border-border text-muted-foreground hover:bg-accent hover:text-foreground',
+          )}
+        >
+          {r.verifySsl === false ? <ShieldOff className="h-3.5 w-3.5" /> : <ShieldCheck className="h-3.5 w-3.5" />}
+        </button>
         <button
           type="button"
           onClick={handleSend}

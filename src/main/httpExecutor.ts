@@ -1,5 +1,13 @@
-import { request as undiciRequest } from 'undici';
+import { Agent, request as undiciRequest } from 'undici';
 import type { Auth, Header, KeyValue, Request, RunResult } from '@/shared/types';
+
+let insecureAgent: Agent | null = null;
+const getInsecureAgent = (): Agent => {
+  if (!insecureAgent) {
+    insecureAgent = new Agent({ connect: { rejectUnauthorized: false } });
+  }
+  return insecureAgent;
+};
 
 const isBinaryContentType = (ct: string): boolean => {
   const lower = ct.toLowerCase();
@@ -94,6 +102,7 @@ export const execute = async (req: Request): Promise<RunResult> => {
       method: req.method ?? 'GET',
       headers,
       body,
+      ...(req.verifySsl === false ? { dispatcher: getInsecureAgent() } : {}),
     });
     const text = await resp.body.text();
     const timeMs = Math.round(performance.now() - start);

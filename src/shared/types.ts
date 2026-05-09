@@ -99,6 +99,9 @@ export interface Request {
   headers: KeyValue[];
   auth: Auth;
   body: Body;
+  /** When false, the request executor skips TLS certificate verification.
+   *  Omitted from disk for the default-on case; only persisted as `false`. */
+  verifySsl?: boolean;
   /** Present when type === 'graphql'. Phase 8 owns the editor for this. */
   graphql?: { query: string; variables: string };
   /** Phase 5 owns this; included here so reads round-trip cleanly. */
