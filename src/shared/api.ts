@@ -5,6 +5,7 @@ import type {
   CrudErrorKind,
   NewRequestInput,
   Request,
+  RunResult,
 } from './types';
 
 export type ReadRequestResult =
@@ -43,6 +44,7 @@ export interface DginxApi {
     delete: (path: string) => Promise<CrudResult>;
     read: (path: string) => Promise<ReadRequestResult>;
     update: (path: string, request: Request) => Promise<UpdateRequestResult>;
+    send: (path: string, request: Request) => Promise<RunResult>;
   };
 }
 
@@ -52,6 +54,7 @@ export type {
   CrudResult,
   NewRequestInput,
   Request,
+  RunResult,
 };
 
 declare global {

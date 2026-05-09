@@ -5,6 +5,7 @@ import {
   createRequest, renameRequest, deleteRequest,
 } from '@/main/projectStore';
 import { readRequest, updateRequest } from '@/main/requestStore';
+import { run as runRequest } from '@/main/requestRunner';
 import type { NewRequestInput, Request } from '@/shared/types';
 
 export const registerProjectStoreHandlers = () => {
@@ -32,4 +33,7 @@ export const registerProjectStoreHandlers = () => {
   ipcMain.handle('requests.read', (_e, path: string) => readRequest(path));
   ipcMain.handle('requests.update', (_e, path: string, request: Request) =>
     updateRequest(path, request));
+
+  ipcMain.handle('requests.send', (_e, path: string, request: Request) =>
+    runRequest(path, request));
 };

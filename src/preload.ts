@@ -29,6 +29,7 @@ const api: DginxApi = {
     delete: (path) => ipcRenderer.invoke('requests.delete', path),
     read: (path) => ipcRenderer.invoke('requests.read', path),
     update: (path, request) => ipcRenderer.invoke('requests.update', path, request),
+    send: (path, request) => ipcRenderer.invoke('requests.send', path, request),
   },
 };
 
