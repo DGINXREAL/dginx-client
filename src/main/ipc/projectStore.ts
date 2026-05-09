@@ -6,7 +6,12 @@ import {
 } from '@/main/projectStore';
 import { readRequest, updateRequest } from '@/main/requestStore';
 import { run as runRequest } from '@/main/requestRunner';
+import {
+  readEnvironment, updateEnvironment,
+  createEnvironment, renameEnvironment, deleteEnvironment,
+} from '@/main/environmentStore';
 import type { NewRequestInput, Request } from '@/shared/types';
+import type { Environment } from '@/shared/types';
 
 export const registerProjectStoreHandlers = () => {
   ipcMain.handle('projects.create', (_e, workspacePath: string, name: string) =>
@@ -34,6 +39,12 @@ export const registerProjectStoreHandlers = () => {
   ipcMain.handle('requests.update', (_e, path: string, request: Request) =>
     updateRequest(path, request));
 
-  ipcMain.handle('requests.send', (_e, path: string, request: Request) =>
-    runRequest(path, request));
+  ipcMain.handle('requests.send', (_e, path: string, request: Request, projectPath: string | null, envName: string | null) =>
+    runRequest(path, request, projectPath, envName));
+
+  ipcMain.handle('environments.read', (_e, path: string) => readEnvironment(path));
+  ipcMain.handle('environments.update', (_e, path: string, env: Environment) => updateEnvironment(path, env));
+  ipcMain.handle('environments.create', (_e, projectPath: string, name: string) => createEnvironment(projectPath, name));
+  ipcMain.handle('environments.rename', (_e, path: string, newName: string) => renameEnvironment(path, newName));
+  ipcMain.handle('environments.delete', (_e, path: string) => deleteEnvironment(path));
 };

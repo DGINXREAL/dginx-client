@@ -29,7 +29,15 @@ const api: DginxApi = {
     delete: (path) => ipcRenderer.invoke('requests.delete', path),
     read: (path) => ipcRenderer.invoke('requests.read', path),
     update: (path, request) => ipcRenderer.invoke('requests.update', path, request),
-    send: (path, request) => ipcRenderer.invoke('requests.send', path, request),
+    send: (path, request, projectPath, envName) => ipcRenderer.invoke('requests.send', path, request, projectPath, envName),
+  },
+
+  environments: {
+    read: (path) => ipcRenderer.invoke('environments.read', path),
+    update: (path, env) => ipcRenderer.invoke('environments.update', path, env),
+    create: (projectPath, name) => ipcRenderer.invoke('environments.create', projectPath, name),
+    rename: (path, newName) => ipcRenderer.invoke('environments.rename', path, newName),
+    delete: (path) => ipcRenderer.invoke('environments.delete', path),
   },
 };
 

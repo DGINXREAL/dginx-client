@@ -6,6 +6,7 @@ import type {
   NewRequestInput,
   Request,
   RunResult,
+  Environment,
 } from './types';
 
 export type ReadRequestResult =
@@ -14,6 +15,10 @@ export type ReadRequestResult =
 
 export type UpdateRequestResult =
   | { ok: true; path: string }
+  | { ok: false; kind: CrudErrorKind; message: string };
+
+export type ReadEnvResult =
+  | { ok: true; environment: Environment }
   | { ok: false; kind: CrudErrorKind; message: string };
 
 export interface DginxApi {
@@ -44,7 +49,15 @@ export interface DginxApi {
     delete: (path: string) => Promise<CrudResult>;
     read: (path: string) => Promise<ReadRequestResult>;
     update: (path: string, request: Request) => Promise<UpdateRequestResult>;
-    send: (path: string, request: Request) => Promise<RunResult>;
+    send: (path: string, request: Request, projectPath: string | null, envName: string | null) => Promise<RunResult>;
+  };
+
+  environments: {
+    read: (path: string) => Promise<ReadEnvResult>;
+    update: (path: string, env: Environment) => Promise<CrudResult>;
+    create: (projectPath: string, name: string) => Promise<CrudResult>;
+    rename: (path: string, newName: string) => Promise<CrudResult>;
+    delete: (path: string) => Promise<CrudResult>;
   };
 }
 
@@ -55,6 +68,7 @@ export type {
   NewRequestInput,
   Request,
   RunResult,
+  Environment,
 };
 
 declare global {
