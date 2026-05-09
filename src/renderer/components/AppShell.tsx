@@ -1,6 +1,8 @@
 import { Panel, Group as PanelGroup, Separator as PanelResizeHandle } from 'react-resizable-panels';
 import { ThemeToggle } from './ThemeToggle';
 import { Sidebar } from './Sidebar';
+import { TabBar } from './TabBar';
+import { RequestEditor } from './RequestEditor';
 
 export function AppShell() {
   return (
@@ -20,8 +22,11 @@ export function AppShell() {
           <Panel defaultSize={78}>
             <PanelGroup orientation="vertical">
               <Panel defaultSize={50} minSize={20}>
-                <section data-testid="app-request" className="h-full overflow-auto p-3 text-sm text-muted-foreground">
-                  Request editor (placeholder)
+                <section data-testid="app-request" className="flex h-full flex-col">
+                  <TabBar />
+                  <div className="flex-1 overflow-hidden">
+                    <RequestEditor />
+                  </div>
                 </section>
               </Panel>
               <PanelResizeHandle className="h-px bg-border data-[resize-handle-state=hover]:bg-ring" />

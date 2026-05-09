@@ -2,6 +2,7 @@ import { useState, useRef, useEffect, type ReactNode } from 'react';
 import { ChevronDown, ChevronRight, Folder as FolderIcon, Globe, MoreHorizontal, Plus, FolderPlus, FileText, Pencil, Trash2 } from 'lucide-react';
 import type { Folder, RequestRef } from '@/shared/types';
 import { useWorkspaceStore } from '@/renderer/state/workspaceStore';
+import { useTabsStore } from '@/renderer/state/tabsStore';
 import { DropdownMenu, DropdownMenuItem } from './ui/DropdownMenu';
 import { NewFolderDialog } from './dialogs/NewFolderDialog';
 import { NewRequestDialog } from './dialogs/NewRequestDialog';
@@ -64,6 +65,7 @@ function IconBtn({ onClick, label, children }: { onClick: () => void; label: str
 export function RequestNode({ req }: { req: RequestRef }) {
   const renameRequest = useWorkspaceStore((s) => s.renameRequest);
   const deleteRequest = useWorkspaceStore((s) => s.deleteRequest);
+  const openTab = useTabsStore((s) => s.open);
   const [editing, setEditing] = useState(false);
   const [confirmDel, setConfirmDel] = useState(false);
 
@@ -73,16 +75,22 @@ export function RequestNode({ req }: { req: RequestRef }) {
   return (
     <>
       <div className="group flex items-center gap-2 rounded px-2 py-1 hover:bg-accent">
-        <span className={`w-12 shrink-0 font-mono text-[10px] font-semibold uppercase ${color}`}>{label}</span>
-        {editing ? (
-          <InlineNameEditor
-            initial={req.name}
-            onSubmit={async (v) => { setEditing(false); if (v !== req.name) await renameRequest(req.path, v); }}
-            onCancel={() => setEditing(false)}
-          />
-        ) : (
-          <span className="truncate text-sm">{req.name}</span>
-        )}
+        <button
+          type="button"
+          onClick={() => { if (!editing) void openTab(req.path); }}
+          className="flex flex-1 items-center gap-2 text-left"
+        >
+          <span className={`w-12 shrink-0 font-mono text-[10px] font-semibold uppercase ${color}`}>{label}</span>
+          {editing ? (
+            <InlineNameEditor
+              initial={req.name}
+              onSubmit={async (v) => { setEditing(false); if (v !== req.name) await renameRequest(req.path, v); }}
+              onCancel={() => setEditing(false)}
+            />
+          ) : (
+            <span className="truncate text-sm">{req.name}</span>
+          )}
+        </button>
         {!editing && (
           <HoverActions>
             <DropdownMenu trigger={<IconBtn onClick={() => undefined} label="Request actions"><MoreHorizontal className="h-3.5 w-3.5" /></IconBtn>}>

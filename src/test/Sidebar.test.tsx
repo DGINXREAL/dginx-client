@@ -32,6 +32,13 @@ const makeWorkspace = (): Workspace => ({
 const mockedResult = { ok: false as const, kind: 'fs' as const, message: 'mocked' };
 
 const installStore = async (workspace: Workspace | null) => {
+  vi.doMock('@/renderer/state/tabsStore', () => ({
+    useTabsStore: ((selector: (s: unknown) => unknown) => selector({
+      tabs: [], activePath: null,
+      open: vi.fn(), close: vi.fn(), setActive: vi.fn(),
+      update: vi.fn(), save: vi.fn(), saveAll: vi.fn(),
+    })) as unknown,
+  }));
   vi.doMock('@/renderer/state/workspaceStore', () => ({
     useWorkspaceStore: ((selector: (s: unknown) => unknown) => selector({
       status: workspace ? 'loaded' : 'idle',
