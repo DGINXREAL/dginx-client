@@ -91,12 +91,13 @@ const scanFolder = async (folderPath: string): Promise<Folder> => {
   };
 };
 
-interface ProjectFileShallow { name?: unknown; description?: unknown }
+interface ProjectFileShallow { name?: unknown; description?: unknown; activeEnvironment?: unknown }
 
 const scanProject = async (projectPath: string): Promise<Project> => {
   const meta = await readJson<ProjectFileShallow>(join(projectPath, PROJECT_FILE));
   const name = typeof meta?.name === 'string' ? meta.name : basename(projectPath);
   const description = typeof meta?.description === 'string' ? meta.description : undefined;
+  const activeEnvironment = typeof meta?.activeEnvironment === 'string' ? meta.activeEnvironment : undefined;
 
   const entries = await readdir(projectPath, { withFileTypes: true });
   const folders: Folder[] = [];
@@ -123,7 +124,15 @@ const scanProject = async (projectPath: string): Promise<Project> => {
     }
   }
 
-  return { path: projectPath, name, description, folders, requests, environments };
+  return {
+    path: projectPath,
+    name,
+    description,
+    ...(activeEnvironment !== undefined ? { activeEnvironment } : {}),
+    folders,
+    requests,
+    environments,
+  };
 };
 
 interface WorkspaceFileShallow { name?: unknown; version?: unknown }

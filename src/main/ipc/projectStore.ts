@@ -1,6 +1,6 @@
 import { ipcMain } from 'electron';
 import {
-  createProject, renameProject, deleteProject,
+  createProject, renameProject, deleteProject, setProjectActiveEnvironment,
   createFolder, renameFolder, deleteFolder,
   createRequest, renameRequest, deleteRequest,
 } from '@/main/projectStore';
@@ -20,6 +20,8 @@ export const registerProjectStoreHandlers = () => {
     renameProject(path, newName));
   ipcMain.handle('projects.delete', (_e, path: string) =>
     deleteProject(path));
+  ipcMain.handle('projects.setActiveEnvironment', (_e, path: string, envName: string | null) =>
+    setProjectActiveEnvironment(path, envName));
 
   ipcMain.handle('folders.create', (_e, parentPath: string, name: string) =>
     createFolder(parentPath, name));

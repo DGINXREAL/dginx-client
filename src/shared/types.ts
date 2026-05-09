@@ -36,6 +36,8 @@ export interface Project {
   name: string;
   /** description from project.json, optional */
   description?: string;
+  /** name of the active environment for this project; persisted in project.json */
+  activeEnvironment?: string;
   folders: Folder[];
   requests: RequestRef[];
   environments: EnvironmentRef[];

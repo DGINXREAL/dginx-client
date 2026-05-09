@@ -88,6 +88,30 @@ export const deleteProject = async (projectPath: string): Promise<CrudResult> =>
   }
 };
 
+export const setProjectActiveEnvironment = async (
+  projectPath: string,
+  envName: string | null,
+): Promise<CrudResult> => {
+  const metaPath = join(projectPath, PROJECT_FILE);
+  if (!(await exists(metaPath))) {
+    return { ok: false, kind: 'not-found', message: `Project file not found: ${metaPath}` };
+  }
+  try {
+    let meta: Record<string, unknown> = {};
+    try { meta = JSON.parse(await readFile(metaPath, 'utf8')) as Record<string, unknown>; }
+    catch { meta = {}; }
+    if (envName === null) {
+      delete meta.activeEnvironment;
+    } else {
+      meta.activeEnvironment = envName;
+    }
+    await writeFile(metaPath, JSON.stringify(meta, null, 2), 'utf8');
+    return { ok: true, path: projectPath };
+  } catch (err) {
+    return { ok: false, ...errorFromException(err) };
+  }
+};
+
 // ---------------- Folders ----------------
 
 export const createFolder = async (parentPath: string, name: string): Promise<CrudResult> => {

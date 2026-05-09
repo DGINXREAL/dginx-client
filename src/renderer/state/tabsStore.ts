@@ -1,7 +1,6 @@
 import { create } from 'zustand';
 import { api } from '@/renderer/lib/api';
 import type { Request, RunResult } from '@/shared/types';
-import { useEnvStore } from './envStore';
 import { useWorkspaceStore } from './workspaceStore';
 
 export interface Tab {
@@ -141,7 +140,7 @@ export const useTabsStore = create<TabsState>((set, get) => ({
     });
     const ws = useWorkspaceStore.getState().workspace;
     const project = ws?.projects.find((p) => path.startsWith(p.path + '/')) ?? null;
-    const envName = useEnvStore.getState().activeName;
+    const envName = project?.activeEnvironment ?? null;
     const result = await api.requests.send(
       path,
       tab.draft,

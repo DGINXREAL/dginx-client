@@ -20,6 +20,7 @@ const api: DginxApi = {
     create: (workspacePath, name) => ipcRenderer.invoke('projects.create', workspacePath, name),
     rename: (path, newName) => ipcRenderer.invoke('projects.rename', path, newName),
     delete: (path) => ipcRenderer.invoke('projects.delete', path),
+    setActiveEnvironment: (path, envName) => ipcRenderer.invoke('projects.setActiveEnvironment', path, envName),
   },
 
   folders: {

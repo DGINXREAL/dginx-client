@@ -36,6 +36,7 @@ export interface DginxApi {
     create: (workspacePath: string, name: string) => Promise<CrudResult>;
     rename: (path: string, newName: string) => Promise<CrudResult>;
     delete: (path: string) => Promise<CrudResult>;
+    setActiveEnvironment: (path: string, envName: string | null) => Promise<CrudResult>;
   };
 
   folders: {
