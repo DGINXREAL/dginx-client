@@ -14,15 +14,15 @@ export function AppShell() {
       </header>
       <div className="flex-1 overflow-hidden">
         <PanelGroup orientation="horizontal">
-          <Panel defaultSize={22} minSize={15}>
+          <Panel defaultSize="22%" minSize="15%">
             <div data-testid="app-sidebar" className="h-full border-r border-border">
               <Sidebar />
             </div>
           </Panel>
           <PanelResizeHandle className="w-px bg-border data-[resize-handle-state=hover]:bg-ring" />
-          <Panel defaultSize={78}>
+          <Panel defaultSize="78%">
             <PanelGroup orientation="vertical">
-              <Panel defaultSize={50} minSize={20}>
+              <Panel defaultSize="50%" minSize="20%">
                 <section data-testid="app-request" className="flex h-full flex-col">
                   <TabBar />
                   <div className="flex-1 overflow-hidden">
@@ -31,7 +31,7 @@ export function AppShell() {
                 </section>
               </Panel>
               <PanelResizeHandle className="h-px bg-border data-[resize-handle-state=hover]:bg-ring" />
-              <Panel defaultSize={50} minSize={20}>
+              <Panel defaultSize="50%" minSize="20%">
                 <section data-testid="app-response" className="h-full">
                   <ResponseViewer />
                 </section>

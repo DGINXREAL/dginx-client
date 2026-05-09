@@ -127,7 +127,7 @@ export function RequestEditor() {
       </div>
       <div className="flex-1 min-h-0">
         <PanelGroup orientation="horizontal" autoSave="dginx-editor-schema-split">
-          <Panel defaultSize={70} minSize={30}>
+          <Panel defaultSize="70%" minSize="30%">
             <div className="h-full overflow-auto">
               {section === 'params' && (
                 <ParamsPanel value={r.params} onChange={(rows: KeyValue[]) => setPatch({ params: rows })} envVars={envVars} />
@@ -155,7 +155,7 @@ export function RequestEditor() {
           {isGraphql && showSchema && (
             <>
               <PanelResizeHandle className="w-px bg-border data-[resize-handle-state=hover]:bg-ring" />
-              <Panel defaultSize={30} minSize={15} maxSize={60}>
+              <Panel defaultSize="30%" minSize="15%" maxSize="60%">
                 <SchemaPanel
                   request={r}
                   projectPath={project?.path ?? null}
