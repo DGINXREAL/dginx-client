@@ -3,6 +3,8 @@ import { useThemeStore } from './state/themeStore';
 import { useWorkspaceStore } from './state/workspaceStore';
 import { AppShell } from './components/AppShell';
 import { WorkspacePicker } from './components/WorkspacePicker';
+import { ErrorBoundary } from './components/ErrorBoundary';
+import { useGlobalKeybindings } from './lib/useGlobalKeybindings';
 
 export function App() {
   const initTheme = useThemeStore((s) => s.init);
@@ -11,16 +13,17 @@ export function App() {
 
   useEffect(() => initTheme(), [initTheme]);
   useEffect(() => { void initWorkspace(); }, [initWorkspace]);
+  useGlobalKeybindings();
 
-  if (status === 'idle' || status === 'error') {
-    return <WorkspacePicker />;
-  }
-  if (status === 'loading') {
-    return (
-      <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
-        Loading workspace…
-      </div>
-    );
-  }
-  return <AppShell />;
+  return (
+    <ErrorBoundary>
+      {(status === 'idle' || status === 'error') && <WorkspacePicker />}
+      {status === 'loading' && (
+        <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
+          Loading workspace…
+        </div>
+      )}
+      {status === 'loaded' && <AppShell />}
+    </ErrorBoundary>
+  );
 }
