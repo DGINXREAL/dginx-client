@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import type { GraphQLSchema, IntrospectionQuery } from 'graphql';
+import type { IntrospectInput } from '@/shared/api';
 
 export type SchemaEntry =
   | { status: 'loading' }
@@ -19,11 +20,66 @@ interface State {
   order: CacheKey[];
   inFlight: Map<CacheKey, Promise<void>>;
   getEntry: (key: CacheKey) => SchemaEntry | undefined;
+  fetchIfMissing: (key: CacheKey, input: IntrospectInput) => Promise<void>;
 }
 
-export const useSchemaStore = create<State>((_set, get) => ({
+const setEntry = (
+  state: State,
+  key: CacheKey,
+  entry: SchemaEntry,
+): Pick<State, 'entries' | 'order'> => {
+  const entries = new Map(state.entries);
+  entries.set(key, entry);
+  const order = state.order.filter((k) => k !== key);
+  order.push(key);
+  return { entries, order };
+};
+
+const runFetch = async (
+  set: (partial: Partial<State> | ((s: State) => Partial<State>)) => void,
+  get: () => State,
+  key: CacheKey,
+  input: IntrospectInput,
+): Promise<void> => {
+  set((s) => setEntry(s, key, { status: 'loading' }));
+  const { api } = await import('@/renderer/lib/api');
+  const { buildClientSchema } = await import('graphql');
+  const result = await api.schema.introspect(input);
+  if (!result.ok) {
+    set((s) => setEntry(s, key, { status: 'error', error: `${result.kind}: ${result.message}` }));
+    return;
+  }
+  try {
+    const schema = buildClientSchema(result.introspection);
+    set((s) => setEntry(s, key, { status: 'ready', introspection: result.introspection, schema }));
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    set((s) => setEntry(s, key, { status: 'error', error: message }));
+  } finally {
+    const inFlight = new Map(get().inFlight);
+    inFlight.delete(key);
+    set({ inFlight });
+  }
+};
+
+export const useSchemaStore = create<State>((set, get) => ({
   entries: new Map(),
   order: [],
   inFlight: new Map(),
   getEntry: (key) => get().entries.get(key),
+  fetchIfMissing: async (key, input) => {
+    const existing = get().entries.get(key);
+    if (existing && existing.status === 'ready') return;
+    if (existing && existing.status === 'loading') {
+      const p = get().inFlight.get(key);
+      if (p) return p;
+    }
+    const inFlightExisting = get().inFlight.get(key);
+    if (inFlightExisting) return inFlightExisting;
+    const promise = runFetch(set, get, key, input);
+    const inFlight = new Map(get().inFlight);
+    inFlight.set(key, promise);
+    set({ inFlight });
+    return promise;
+  },
 }));

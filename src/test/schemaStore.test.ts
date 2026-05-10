@@ -1,7 +1,10 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 
 describe('schemaStore', () => {
   beforeEach(async () => {
+    vi.resetModules();
+    vi.doUnmock('@/renderer/lib/api');
+    vi.doUnmock('graphql');
     const mod = await import('@/renderer/state/schemaStore');
     mod.useSchemaStore.setState({ entries: new Map(), order: [], inFlight: new Map() });
   });
@@ -21,5 +24,82 @@ describe('schemaStore', () => {
   it('getEntry returns undefined for unknown key', async () => {
     const { useSchemaStore } = await import('@/renderer/state/schemaStore');
     expect(useSchemaStore.getState().getEntry('nope')).toBeUndefined();
+  });
+
+  it('fetchIfMissing transitions loading → ready and stores introspection + schema', async () => {
+    const fakeIntrospection = { __schema: {} } as never;
+    const fakeSchema = { fake: true } as never;
+    const introspect = vi.fn().mockResolvedValue({ ok: true, introspection: fakeIntrospection });
+    vi.doMock('@/renderer/lib/api', () => ({ api: { schema: { introspect } } }));
+    vi.doMock('graphql', async () => {
+      const actual = await vi.importActual<typeof import('graphql')>('graphql');
+      return { ...actual, buildClientSchema: vi.fn(() => fakeSchema) };
+    });
+
+    const { useSchemaStore } = await import('@/renderer/state/schemaStore');
+    const input = { url: 'u', headers: [], auth: { type: 'none' as const }, projectPath: null, envName: null };
+    await useSchemaStore.getState().fetchIfMissing('k1', input);
+    const entry = useSchemaStore.getState().getEntry('k1');
+    expect(entry).toEqual({ status: 'ready', introspection: fakeIntrospection, schema: fakeSchema });
+    expect(introspect).toHaveBeenCalledTimes(1);
+  });
+
+  it('fetchIfMissing stores an error entry when introspect fails', async () => {
+    const introspect = vi.fn().mockResolvedValue({ ok: false, kind: 'network', message: 'boom' });
+    vi.doMock('@/renderer/lib/api', () => ({ api: { schema: { introspect } } }));
+
+    const { useSchemaStore } = await import('@/renderer/state/schemaStore');
+    await useSchemaStore.getState().fetchIfMissing('k2', {
+      url: 'u', headers: [], auth: { type: 'none' as const }, projectPath: null, envName: null,
+    });
+    expect(useSchemaStore.getState().getEntry('k2')).toEqual({ status: 'error', error: 'network: boom' });
+  });
+
+  it('fetchIfMissing stores an error entry when buildClientSchema throws', async () => {
+    const introspect = vi.fn().mockResolvedValue({ ok: true, introspection: { __schema: {} } });
+    vi.doMock('@/renderer/lib/api', () => ({ api: { schema: { introspect } } }));
+    vi.doMock('graphql', async () => {
+      const actual = await vi.importActual<typeof import('graphql')>('graphql');
+      return { ...actual, buildClientSchema: vi.fn(() => { throw new Error('bad shape'); }) };
+    });
+
+    const { useSchemaStore } = await import('@/renderer/state/schemaStore');
+    await useSchemaStore.getState().fetchIfMissing('k3', {
+      url: 'u', headers: [], auth: { type: 'none' as const }, projectPath: null, envName: null,
+    });
+    expect(useSchemaStore.getState().getEntry('k3')).toEqual({ status: 'error', error: 'bad shape' });
+  });
+
+  it('fetchIfMissing dedupes concurrent calls for the same key', async () => {
+    const introspect = vi.fn().mockResolvedValue({ ok: true, introspection: { __schema: {} } });
+    vi.doMock('@/renderer/lib/api', () => ({ api: { schema: { introspect } } }));
+    vi.doMock('graphql', async () => {
+      const actual = await vi.importActual<typeof import('graphql')>('graphql');
+      return { ...actual, buildClientSchema: vi.fn(() => ({} as never)) };
+    });
+
+    const { useSchemaStore } = await import('@/renderer/state/schemaStore');
+    const input = { url: 'u', headers: [], auth: { type: 'none' as const }, projectPath: null, envName: null };
+    await Promise.all([
+      useSchemaStore.getState().fetchIfMissing('k4', input),
+      useSchemaStore.getState().fetchIfMissing('k4', input),
+      useSchemaStore.getState().fetchIfMissing('k4', input),
+    ]);
+    expect(introspect).toHaveBeenCalledTimes(1);
+  });
+
+  it('fetchIfMissing is a no-op when entry already ready', async () => {
+    const introspect = vi.fn();
+    vi.doMock('@/renderer/lib/api', () => ({ api: { schema: { introspect } } }));
+
+    const { useSchemaStore } = await import('@/renderer/state/schemaStore');
+    useSchemaStore.setState((s) => {
+      s.entries.set('k5', { status: 'ready', introspection: {} as never, schema: {} as never });
+      return { entries: s.entries };
+    });
+    await useSchemaStore.getState().fetchIfMissing('k5', {
+      url: 'u', headers: [], auth: { type: 'none' as const }, projectPath: null, envName: null,
+    });
+    expect(introspect).not.toHaveBeenCalled();
   });
 });
