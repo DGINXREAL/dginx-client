@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import CodeMirrorReact from '@uiw/react-codemirror';
 import { EditorView, hoverTooltip } from '@codemirror/view';
 import { json, jsonParseLinter } from '@codemirror/lang-json';
-import { graphql } from 'cm6-graphql';
+import { graphql, updateSchema } from 'cm6-graphql';
 import { linter } from '@codemirror/lint';
+import type { GraphQLSchema } from 'graphql';
 import { useThemeStore } from '@/renderer/state/themeStore';
 import { cn } from '@/renderer/lib/cn';
 import { editorThemeDark, editorThemeLight } from './editorTheme';
@@ -19,6 +20,8 @@ interface Props {
   placeholder?: string;
   /** When provided, hovering a {{var}} token shows a tooltip with the resolved value. */
   envVars?: Record<string, string>;
+  /** GraphQL schema for autocomplete (only used when language === 'graphql'). */
+  schema?: GraphQLSchema;
 }
 
 const useIsDark = (): boolean => {
@@ -81,9 +84,11 @@ const buildVariableHover = (vars: Record<string, string>) =>
     return null;
   });
 
-export function CodeEditor({ value, onChange, language, wrap = true, className, placeholder, envVars }: Props) {
+export function CodeEditor({ value, onChange, language, wrap = true, className, placeholder, envVars, schema }: Props) {
   const isDark = useIsDark();
   const readOnly = onChange === undefined;
+  const viewRef = useRef<EditorView | null>(null);
+  const initialSchemaRef = useRef<GraphQLSchema | undefined>(schema);
 
   const extensions = useMemo(() => {
     const exts = [];
@@ -91,12 +96,20 @@ export function CodeEditor({ value, onChange, language, wrap = true, className, 
       exts.push(json());
       exts.push(linter(jsonParseLinter()));
     } else if (language === 'graphql') {
-      exts.push(graphql());
+      exts.push(graphql(initialSchemaRef.current));
     }
     if (wrap) exts.push(EditorView.lineWrapping);
     if (envVars) exts.push(buildVariableHover(envVars));
     return exts;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [language, wrap, envVars]);
+
+  useEffect(() => {
+    if (language !== 'graphql') return;
+    const view = viewRef.current;
+    if (!view) return;
+    updateSchema(view, schema);
+  }, [schema, language]);
 
   return (
     <CodeMirrorReact
@@ -107,6 +120,7 @@ export function CodeEditor({ value, onChange, language, wrap = true, className, 
       theme={isDark ? editorThemeDark : editorThemeLight}
       extensions={extensions}
       placeholder={placeholder}
+      onCreateEditor={(view) => { viewRef.current = view; }}
       className={cn('h-full overflow-hidden rounded-md border border-border', className)}
       basicSetup={{
         lineNumbers: true,
@@ -114,7 +128,7 @@ export function CodeEditor({ value, onChange, language, wrap = true, className, 
         highlightActiveLineGutter: true,
         bracketMatching: true,
         foldGutter: false,
-        autocompletion: false,
+        autocompletion: true,
         searchKeymap: true,
         history: true,
       }}

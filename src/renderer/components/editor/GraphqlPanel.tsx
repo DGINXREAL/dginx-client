@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Wand2, WrapText } from 'lucide-react';
+import type { GraphQLSchema } from 'graphql';
 import { CodeEditor } from './CodeEditor';
 import { jsonFormat } from './jsonFormat';
 import { graphqlFormat } from './graphqlFormat';
@@ -11,12 +12,13 @@ interface Props {
   onQueryChange: (q: string) => void;
   onVariablesChange: (v: string) => void;
   envVars?: Record<string, string>;
+  schema?: GraphQLSchema;
 }
 
 const formatButtonClass =
   'inline-flex items-center gap-1 rounded-md border border-border px-2 py-1 text-xs text-muted-foreground hover:bg-accent hover:text-foreground';
 
-export function GraphqlPanel({ query, variables, onQueryChange, onVariablesChange, envVars }: Props) {
+export function GraphqlPanel({ query, variables, onQueryChange, onVariablesChange, envVars, schema }: Props) {
   const [wrap, setWrap] = useState(true);
   const [queryError, setQueryError] = useState<string | null>(null);
   const [variablesError, setVariablesError] = useState<string | null>(null);
@@ -80,6 +82,7 @@ export function GraphqlPanel({ query, variables, onQueryChange, onVariablesChang
             language="graphql"
             wrap={wrap}
             envVars={envVars}
+            schema={schema}
             placeholder="query Example { user(id: 1) { name email } }"
           />
         </div>

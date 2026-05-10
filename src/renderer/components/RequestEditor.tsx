@@ -160,6 +160,7 @@ export function RequestEditor() {
                   onQueryChange={(q) => setPatch({ graphql: { query: q, variables: r.graphql?.variables ?? '' } })}
                   onVariablesChange={(v) => setPatch({ graphql: { query: r.graphql?.query ?? '', variables: v } })}
                   envVars={envVars}
+                  schema={schemaState.schema}
                 />
               )}
             </div>
