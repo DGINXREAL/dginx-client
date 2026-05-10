@@ -3,6 +3,7 @@ import { ChevronDown, ChevronRight, Folder as FolderIcon, Globe, MoreHorizontal,
 import type { Folder, RequestRef, EnvironmentRef } from '@/shared/types';
 import { useWorkspaceStore } from '@/renderer/state/workspaceStore';
 import { useTabsStore } from '@/renderer/state/tabsStore';
+import { useTreeExpansionStore } from '@/renderer/state/treeExpansionStore';
 import { DropdownMenu, DropdownMenuItem } from './ui/DropdownMenu';
 import { NewFolderDialog } from './dialogs/NewFolderDialog';
 import { NewRequestDialog } from './dialogs/NewRequestDialog';
@@ -116,7 +117,12 @@ export function RequestNode({ req }: { req: RequestRef }) {
 export function FolderNode({ folder, depth }: { folder: Folder; depth: number }) {
   const renameFolder = useWorkspaceStore((s) => s.renameFolder);
   const deleteFolder = useWorkspaceStore((s) => s.deleteFolder);
-  const [open, setOpen] = useState(false);
+  const open = useTreeExpansionStore((s) => s.expanded[folder.path] ?? false);
+  const setExpanded = useTreeExpansionStore((s) => s.setExpanded);
+  const setOpen = (next: boolean | ((prev: boolean) => boolean)) => {
+    const value = typeof next === 'function' ? next(open) : next;
+    setExpanded(folder.path, value);
+  };
   const [editing, setEditing] = useState(false);
   const [newFolderOpen, setNewFolderOpen] = useState(false);
   const [newRequestOpen, setNewRequestOpen] = useState(false);
@@ -192,7 +198,13 @@ export function ProjectNode({
 }) {
   const renameProject = useWorkspaceStore((s) => s.renameProject);
   const deleteProject = useWorkspaceStore((s) => s.deleteProject);
-  const [open, setOpen] = useState(true);
+  const openStored = useTreeExpansionStore((s) => s.expanded[path]);
+  const setExpanded = useTreeExpansionStore((s) => s.setExpanded);
+  const open = openStored ?? true;
+  const setOpen = (next: boolean | ((prev: boolean) => boolean)) => {
+    const value = typeof next === 'function' ? next(open) : next;
+    setExpanded(path, value);
+  };
   const [editing, setEditing] = useState(false);
   const [newFolderOpen, setNewFolderOpen] = useState(false);
   const [newRequestOpen, setNewRequestOpen] = useState(false);
