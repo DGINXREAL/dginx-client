@@ -1,4 +1,4 @@
-import { parse, type DocumentNode, type TypeNode } from 'graphql';
+import { parse, type DocumentNode, type TypeNode, GraphQLEnumType, type GraphQLSchema } from 'graphql';
 
 export interface VarDef {
   name: string;
@@ -12,6 +12,8 @@ export type ScanCtx =
   | { kind: 'top-key'; existingKeys: Set<string> }
   | { kind: 'value'; varName: string }
   | { kind: 'other' };
+
+export interface VarCompletion { label: string; detail: string; apply: string }
 
 const flattenType = (t: TypeNode): { typeName: string; nonNull: boolean; isList: boolean; listInnerNonNull: boolean } => {
   let nonNull = false;
@@ -126,4 +128,72 @@ export function scanCtx(doc: string, pos: number): ScanCtx {
     return { kind: 'value', varName: f.lastKey };
   }
   return { kind: 'top-key', existingKeys: f.keys };
+}
+
+const prettyType = (def: VarDef): string => {
+  let s = def.typeName;
+  if (def.isList) s = `[${s}${def.listInnerNonNull ? '!' : ''}]`;
+  if (def.nonNull) s = `${s}!`;
+  return s;
+};
+
+const SCALAR_DEFAULTS: Record<string, string> = {
+  Int: '0',
+  Float: '0',
+  String: '""',
+  ID: '""',
+  Boolean: 'false',
+};
+
+const defaultValueLiteral = (def: VarDef, schema?: GraphQLSchema): string => {
+  if (def.isList) return '[]';
+  if (schema) {
+    const t = schema.getType(def.typeName);
+    if (t instanceof GraphQLEnumType) {
+      const first = t.getValues()[0];
+      return first ? JSON.stringify(first.name) : 'null';
+    }
+    if (t && 'getFields' in t && typeof (t as { getFields: unknown }).getFields === 'function') {
+      return '{}';
+    }
+  }
+  const scalar = SCALAR_DEFAULTS[def.typeName];
+  if (scalar !== undefined) return scalar;
+  return def.nonNull ? '{}' : 'null';
+};
+
+export function buildVarsCompletions(
+  ctx: ScanCtx,
+  defs: VarDef[],
+  schema: GraphQLSchema | undefined,
+): VarCompletion[] {
+  if (ctx.kind === 'other') return [];
+  if (ctx.kind === 'top-key') {
+    return defs
+      .filter((d) => !ctx.existingKeys.has(d.name))
+      .map((d) => ({
+        label: d.name,
+        detail: prettyType(d),
+        apply: `"${d.name}": ${defaultValueLiteral(d, schema)}`,
+      }));
+  }
+  // value
+  const def = defs.find((d) => d.name === ctx.varName);
+  if (!def) return [];
+  if (def.typeName === 'Boolean') {
+    return [
+      { label: 'true', detail: 'Boolean', apply: 'true' },
+      { label: 'false', detail: 'Boolean', apply: 'false' },
+    ];
+  }
+  if (!schema) return [];
+  const t = schema.getType(def.typeName);
+  if (t instanceof GraphQLEnumType) {
+    return t.getValues().map((v) => ({
+      label: v.name,
+      detail: def.typeName,
+      apply: JSON.stringify(v.name),
+    }));
+  }
+  return [];
 }
