@@ -45,8 +45,13 @@ const createWindow = () => {
   }
 
   mainWindow.on('close', () => {
-    console.log('[main] mainWindow close — exiting');
-    app.exit(0);
+    console.log('[main] mainWindow close — forcing exit');
+    for (const win of BrowserWindow.getAllWindows()) {
+      try { win.destroy(); } catch { /* already gone */ }
+    }
+    // Hard-exit Node. app.exit(0) was getting stuck; this bypasses Electron's
+    // graceful shutdown entirely and kills the process tree.
+    process.exit(0);
   });
 };
 
