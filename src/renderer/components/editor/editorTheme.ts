@@ -1,4 +1,6 @@
 import { EditorView } from '@codemirror/view';
+import { HighlightStyle, syntaxHighlighting } from '@codemirror/language';
+import { tags } from '@lezer/highlight';
 
 const themeBase = (kind: 'light' | 'dark') =>
   EditorView.theme(
@@ -50,5 +52,9 @@ const themeBase = (kind: 'light' | 'dark') =>
     { dark: kind === 'dark' },
   );
 
+const darkHighlightStyle = HighlightStyle.define([
+  { tag: tags.atom, color: '#7aa2f7' },
+]);
+
 export const editorThemeLight = themeBase('light');
-export const editorThemeDark = themeBase('dark');
+export const editorThemeDark = [themeBase('dark'), syntaxHighlighting(darkHighlightStyle)];
