@@ -50,7 +50,7 @@ registerAll();
 app.on('ready', createWindow);
 
 app.on('window-all-closed', () => {
-  app.quit();
+  app.exit(0);
 });
 
 // macOS keeps the app running when all windows close. In dev, Ctrl+C on the
