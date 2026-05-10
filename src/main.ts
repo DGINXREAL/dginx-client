@@ -43,6 +43,10 @@ const createWindow = () => {
   if (!app.isPackaged) {
     mainWindow.webContents.openDevTools();
   }
+
+  mainWindow.on('closed', () => {
+    app.exit(0);
+  });
 };
 
 registerAll();
