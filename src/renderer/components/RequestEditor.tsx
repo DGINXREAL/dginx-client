@@ -13,6 +13,7 @@ import { GraphqlPanel } from './editor/GraphqlPanel';
 import { EnvSelector } from './EnvSelector';
 import { SchemaPanel } from './schema/SchemaPanel';
 import { useActiveEnvVars } from '@/renderer/lib/useActiveEnvVars';
+import { useGraphqlSchema } from '@/renderer/lib/useGraphqlSchema';
 import { cn } from '@/renderer/lib/cn';
 
 type Section = 'params' | 'headers' | 'auth' | 'body';
@@ -29,6 +30,24 @@ export function RequestEditor() {
 
   const tab = activePath ? tabs.find((t) => t.path === activePath) ?? null : null;
 
+  const r: Request = tab?.draft ?? {
+    id: '', name: '', type: 'http', url: '',
+    params: [], headers: [], auth: { type: 'none' }, body: { type: 'none' },
+  };
+  const isGraphql = r.type === 'graphql';
+  const project = tab && activePath
+    ? workspace?.projects.find((p) => activePath.startsWith(p.path + '/')) ?? null
+    : null;
+  const envName = project?.activeEnvironment ?? null;
+
+  const schemaState = useGraphqlSchema({
+    request: r,
+    projectPath: project?.path ?? null,
+    envName,
+    envVars,
+    enabled: !!tab && isGraphql && !!r.url.trim(),
+  });
+
   if (!tab) {
     return (
       <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
@@ -37,15 +56,8 @@ export function RequestEditor() {
     );
   }
 
-  const r = tab.draft;
-  const isGraphql = r.type === 'graphql';
   const setPatch = (patch: Partial<Request>) => update(tab.path, patch);
   const handleSend = () => { void send(tab.path); };
-
-  const project = activePath
-    ? workspace?.projects.find((p) => activePath.startsWith(p.path + '/')) ?? null
-    : null;
-  const envName = project?.activeEnvironment ?? null;
 
   const sections: Array<{ key: Section; label: string }> = [
     { key: 'params', label: 'Params' },
@@ -157,9 +169,10 @@ export function RequestEditor() {
               <PanelResizeHandle className="w-px bg-border data-[resize-handle-state=hover]:bg-ring" />
               <Panel defaultSize="30%" minSize="15%" maxSize="60%">
                 <SchemaPanel
-                  request={r}
-                  projectPath={project?.path ?? null}
-                  envName={envName}
+                  status={schemaState.status}
+                  introspection={schemaState.introspection}
+                  error={schemaState.error}
+                  onRefresh={schemaState.refresh}
                   onClose={() => setShowSchema(false)}
                 />
               </Panel>
