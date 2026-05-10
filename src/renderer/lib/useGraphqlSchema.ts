@@ -22,6 +22,8 @@ interface Result {
 
 const PLACEHOLDER = /\{\{(\w+)\}\}/g;
 
+const noop = (): void => undefined;
+
 const resolvePlaceholders = (
   text: string,
   vars: Record<string, string>,
@@ -64,7 +66,7 @@ export function useGraphqlSchema(args: Args): Result {
     if (cacheKey && input) void fetchIfMissing(cacheKey, input);
   }, [cacheKey, input, fetchIfMissing]);
 
-  if (!enabled || !cacheKey) return { status: 'idle', refresh: () => {} };
+  if (!enabled || !cacheKey) return { status: 'idle', refresh: noop };
   if (!entry) return { status: 'loading', refresh: () => { if (input) void refresh(cacheKey, input); } };
   switch (entry.status) {
     case 'loading':

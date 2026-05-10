@@ -114,7 +114,6 @@ export function CodeEditor({ value, onChange, language, wrap = true, className, 
     if (wrap) exts.push(EditorView.lineWrapping);
     if (envVars) exts.push(buildVariableHover(envVars));
     return exts;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [language, wrap, envVars, query !== undefined]);
 
   useEffect(() => {
