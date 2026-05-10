@@ -102,4 +102,23 @@ describe('schemaStore', () => {
     });
     expect(introspect).not.toHaveBeenCalled();
   });
+
+  it('fetchIfMissing retries after introspect failure', async () => {
+    const introspect = vi.fn()
+      .mockResolvedValueOnce({ ok: false, kind: 'network', message: 'boom' })
+      .mockResolvedValueOnce({ ok: true, introspection: { __schema: {} } });
+    vi.doMock('@/renderer/lib/api', () => ({ api: { schema: { introspect } } }));
+    vi.doMock('graphql', async () => {
+      const actual = await vi.importActual<typeof import('graphql')>('graphql');
+      return { ...actual, buildClientSchema: vi.fn(() => ({ ok: true } as never)) };
+    });
+
+    const { useSchemaStore } = await import('@/renderer/state/schemaStore');
+    const input = { url: 'u', headers: [], auth: { type: 'none' as const }, projectPath: null, envName: null };
+    await useSchemaStore.getState().fetchIfMissing('k6', input);
+    expect(useSchemaStore.getState().getEntry('k6')?.status).toBe('error');
+    await useSchemaStore.getState().fetchIfMissing('k6', input);
+    expect(introspect).toHaveBeenCalledTimes(2);
+    expect(useSchemaStore.getState().getEntry('k6')?.status).toBe('ready');
+  });
 });

@@ -42,14 +42,14 @@ const runFetch = async (
   input: IntrospectInput,
 ): Promise<void> => {
   set((s) => setEntry(s, key, { status: 'loading' }));
-  const { api } = await import('@/renderer/lib/api');
-  const { buildClientSchema } = await import('graphql');
-  const result = await api.schema.introspect(input);
-  if (!result.ok) {
-    set((s) => setEntry(s, key, { status: 'error', error: `${result.kind}: ${result.message}` }));
-    return;
-  }
   try {
+    const { api } = await import('@/renderer/lib/api');
+    const { buildClientSchema } = await import('graphql');
+    const result = await api.schema.introspect(input);
+    if (!result.ok) {
+      set((s) => setEntry(s, key, { status: 'error', error: `${result.kind}: ${result.message}` }));
+      return;
+    }
     const schema = buildClientSchema(result.introspection);
     set((s) => setEntry(s, key, { status: 'ready', introspection: result.introspection, schema }));
   } catch (err) {
@@ -69,11 +69,7 @@ export const useSchemaStore = create<State>((set, get) => ({
   getEntry: (key) => get().entries.get(key),
   fetchIfMissing: async (key, input) => {
     const existing = get().entries.get(key);
-    if (existing && existing.status === 'ready') return;
-    if (existing && existing.status === 'loading') {
-      const p = get().inFlight.get(key);
-      if (p) return p;
-    }
+    if (existing?.status === 'ready') return;
     const inFlightExisting = get().inFlight.get(key);
     if (inFlightExisting) return inFlightExisting;
     const promise = runFetch(set, get, key, input);
