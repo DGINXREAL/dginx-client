@@ -7,6 +7,19 @@ if (started) {
   app.quit();
 }
 
+const gotLock = app.requestSingleInstanceLock();
+if (!gotLock) {
+  app.quit();
+}
+
+app.on('second-instance', () => {
+  const [win] = BrowserWindow.getAllWindows();
+  if (win) {
+    if (win.isMinimized()) win.restore();
+    win.focus();
+  }
+});
+
 const createWindow = () => {
   const mainWindow = new BrowserWindow({
     width: 1200,
