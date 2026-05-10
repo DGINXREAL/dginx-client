@@ -2,6 +2,8 @@ import { create } from 'zustand';
 import type { GraphQLSchema, IntrospectionQuery } from 'graphql';
 import type { IntrospectInput } from '@/shared/api';
 
+const CACHE_CAP = 16;
+
 export type SchemaEntry =
   | { status: 'loading' }
   | { status: 'ready'; introspection: IntrospectionQuery; schema: GraphQLSchema }
@@ -21,6 +23,7 @@ interface State {
   inFlight: Map<CacheKey, Promise<void>>;
   getEntry: (key: CacheKey) => SchemaEntry | undefined;
   fetchIfMissing: (key: CacheKey, input: IntrospectInput) => Promise<void>;
+  refresh: (key: CacheKey, input: IntrospectInput) => Promise<void>;
 }
 
 const setEntry = (
@@ -32,6 +35,10 @@ const setEntry = (
   entries.set(key, entry);
   const order = state.order.filter((k) => k !== key);
   order.push(key);
+  while (order.length > CACHE_CAP) {
+    const dropped = order.shift();
+    if (dropped !== undefined) entries.delete(dropped);
+  }
   return { entries, order };
 };
 
@@ -72,6 +79,15 @@ export const useSchemaStore = create<State>((set, get) => ({
     if (existing?.status === 'ready') return;
     const inFlightExisting = get().inFlight.get(key);
     if (inFlightExisting) return inFlightExisting;
+    const promise = runFetch(set, get, key, input);
+    const inFlight = new Map(get().inFlight);
+    inFlight.set(key, promise);
+    set({ inFlight });
+    return promise;
+  },
+  refresh: async (key, input) => {
+    const existing = get().inFlight.get(key);
+    if (existing) await existing;
     const promise = runFetch(set, get, key, input);
     const inFlight = new Map(get().inFlight);
     inFlight.set(key, promise);

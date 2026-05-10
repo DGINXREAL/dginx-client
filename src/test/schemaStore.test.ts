@@ -121,4 +121,35 @@ describe('schemaStore', () => {
     expect(introspect).toHaveBeenCalledTimes(2);
     expect(useSchemaStore.getState().getEntry('k6')?.status).toBe('ready');
   });
+
+  it('refresh refetches even when cached ready', async () => {
+    const introspect = vi.fn().mockResolvedValue({ ok: true, introspection: { __schema: {} } });
+    vi.doMock('@/renderer/lib/api', () => ({ api: { schema: { introspect } } }));
+    vi.doMock('graphql', async () => {
+      const actual = await vi.importActual<typeof import('graphql')>('graphql');
+      return { ...actual, buildClientSchema: vi.fn(() => ({} as never)) };
+    });
+
+    const { useSchemaStore } = await import('@/renderer/state/schemaStore');
+    const input = { url: 'u', headers: [], auth: { type: 'none' as const }, projectPath: null, envName: null };
+    await useSchemaStore.getState().fetchIfMissing('k', input);
+    await useSchemaStore.getState().refresh('k', input);
+    expect(introspect).toHaveBeenCalledTimes(2);
+  });
+
+  it('LRU evicts oldest entry when over cap (16)', async () => {
+    const introspect = vi.fn().mockResolvedValue({ ok: true, introspection: { __schema: {} } });
+    vi.doMock('@/renderer/lib/api', () => ({ api: { schema: { introspect } } }));
+    vi.doMock('graphql', async () => {
+      const actual = await vi.importActual<typeof import('graphql')>('graphql');
+      return { ...actual, buildClientSchema: vi.fn(() => ({} as never)) };
+    });
+
+    const { useSchemaStore } = await import('@/renderer/state/schemaStore');
+    const input = { url: 'u', headers: [], auth: { type: 'none' as const }, projectPath: null, envName: null };
+    for (let i = 0; i < 17; i++) await useSchemaStore.getState().fetchIfMissing(`k${i}`, input);
+    expect(useSchemaStore.getState().getEntry('k0')).toBeUndefined();
+    expect(useSchemaStore.getState().getEntry('k16')).toBeDefined();
+    expect(useSchemaStore.getState().entries.size).toBe(16);
+  });
 });
