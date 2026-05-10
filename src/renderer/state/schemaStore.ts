@@ -21,7 +21,7 @@ interface State {
   getEntry: (key: CacheKey) => SchemaEntry | undefined;
 }
 
-export const useSchemaStore = create<State>((set, get) => ({
+export const useSchemaStore = create<State>((_set, get) => ({
   entries: new Map(),
   order: [],
   inFlight: new Map(),
