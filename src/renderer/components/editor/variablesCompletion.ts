@@ -197,3 +197,35 @@ export function buildVarsCompletions(
   }
   return [];
 }
+
+import type { CompletionContext, CompletionResult, CompletionSource } from '@codemirror/autocomplete';
+
+export function buildVariablesCompletionSource(
+  getQuery: () => string,
+  getSchema: () => GraphQLSchema | undefined,
+): CompletionSource {
+  return (context: CompletionContext): CompletionResult | null => {
+    const query = getQuery();
+    const defs = extractVarDefs(query);
+    if (!defs) return null;
+
+    const ctx = scanCtx(context.state.doc.toString(), context.pos);
+    const completions = buildVarsCompletions(ctx, defs, getSchema());
+    if (completions.length === 0) return null;
+
+    const word = context.matchBefore(/"?\w*/);
+    const from = word ? word.from : context.pos;
+
+    return {
+      from,
+      to: context.pos,
+      validFor: /^"?\w*$/,
+      options: completions.map((c) => ({
+        label: c.label,
+        detail: c.detail,
+        apply: c.apply,
+        type: ctx.kind === 'top-key' ? 'property' : 'enum',
+      })),
+    };
+  };
+}

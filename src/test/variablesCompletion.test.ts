@@ -153,3 +153,56 @@ describe('buildVarsCompletions', () => {
     expect(buildVarsCompletions({ kind: 'value', varName: 'role' }, defs, undefined)).toEqual([]);
   });
 });
+
+import type { CompletionContext } from '@codemirror/autocomplete';
+import { buildVariablesCompletionSource } from '@/renderer/components/editor/variablesCompletion';
+import { EditorState } from '@codemirror/state';
+
+const makeCtx = (doc: string, pos: number, explicit = true): CompletionContext => {
+  const state = EditorState.create({ doc });
+  return {
+    state,
+    pos,
+    explicit,
+    matchBefore: (re: RegExp) => {
+      const line = state.doc.lineAt(pos);
+      const slice = state.doc.sliceString(line.from, pos);
+      const match = re.exec(slice);
+      if (!match) return null;
+      const from = line.from + slice.lastIndexOf(match[0]);
+      return { from, to: pos, text: match[0] };
+    },
+    tokenBefore: () => null,
+    aborted: false,
+  } as unknown as CompletionContext;
+};
+
+describe('buildVariablesCompletionSource', () => {
+  it('returns null when query does not parse', () => {
+    const src = buildVariablesCompletionSource(() => '{{{', () => undefined);
+    expect(src(makeCtx('{ "|" }', 3))).toBeNull();
+  });
+
+  it('returns null when no completions apply', () => {
+    const src = buildVariablesCompletionSource(
+      () => 'query Q($id: ID!) { x }',
+      () => undefined,
+    );
+    const result = src(makeCtx('{ "id": "ann|"', 12));
+    // inside string value → "other" → no completions
+    expect(result).toBeNull();
+  });
+
+  it('returns completions at top-key position', () => {
+    const src = buildVariablesCompletionSource(
+      () => 'query Q($id: ID!) { x }',
+      () => undefined,
+    );
+    const result = src(makeCtx('{|}', 1));
+    expect(result).not.toBeNull();
+    expect(result).not.toBeInstanceOf(Promise);
+    if (result && typeof result === 'object' && 'options' in result) {
+      expect((result.options as Array<{ label: string }>).map((o) => o.label)).toEqual(['id']);
+    }
+  });
+});
