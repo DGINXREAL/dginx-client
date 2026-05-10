@@ -44,7 +44,8 @@ const createWindow = () => {
     mainWindow.webContents.openDevTools();
   }
 
-  mainWindow.on('closed', () => {
+  mainWindow.on('close', () => {
+    console.log('[main] mainWindow close — exiting');
     app.exit(0);
   });
 };
