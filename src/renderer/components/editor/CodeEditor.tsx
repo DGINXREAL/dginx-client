@@ -4,10 +4,12 @@ import { EditorView, hoverTooltip } from '@codemirror/view';
 import { json, jsonParseLinter } from '@codemirror/lang-json';
 import { graphql, updateSchema } from 'cm6-graphql';
 import { linter } from '@codemirror/lint';
+import { autocompletion } from '@codemirror/autocomplete';
 import type { GraphQLSchema } from 'graphql';
 import { useThemeStore } from '@/renderer/state/themeStore';
 import { cn } from '@/renderer/lib/cn';
 import { editorThemeDark, editorThemeLight } from './editorTheme';
+import { buildVariablesCompletionSource } from './variablesCompletion';
 
 export type CodeEditorLanguage = 'json' | 'graphql' | 'text';
 
@@ -22,6 +24,8 @@ interface Props {
   envVars?: Record<string, string>;
   /** GraphQL schema for autocomplete (only used when language === 'graphql'). */
   schema?: GraphQLSchema;
+  /** When set on a JSON editor, drives variable-name + value autocomplete from this query. */
+  query?: string;
 }
 
 const useIsDark = (): boolean => {
@@ -84,17 +88,26 @@ const buildVariableHover = (vars: Record<string, string>) =>
     return null;
   });
 
-export function CodeEditor({ value, onChange, language, wrap = true, className, placeholder, envVars, schema }: Props) {
+export function CodeEditor({ value, onChange, language, wrap = true, className, placeholder, envVars, schema, query }: Props) {
   const isDark = useIsDark();
   const readOnly = onChange === undefined;
   const viewRef = useRef<EditorView | null>(null);
   const initialSchemaRef = useRef<GraphQLSchema | undefined>(schema);
+  const queryRef = useRef<string>(query ?? '');
+  const schemaRef = useRef<GraphQLSchema | undefined>(schema);
+
+  useEffect(() => { queryRef.current = query ?? ''; }, [query]);
+  useEffect(() => { schemaRef.current = schema; }, [schema]);
 
   const extensions = useMemo(() => {
     const exts = [];
     if (language === 'json') {
       exts.push(json());
       exts.push(linter(jsonParseLinter()));
+      if (query !== undefined) {
+        const source = buildVariablesCompletionSource(() => queryRef.current, () => schemaRef.current);
+        exts.push(autocompletion({ override: [source] }));
+      }
     } else if (language === 'graphql') {
       exts.push(graphql(initialSchemaRef.current));
     }
@@ -102,7 +115,7 @@ export function CodeEditor({ value, onChange, language, wrap = true, className, 
     if (envVars) exts.push(buildVariableHover(envVars));
     return exts;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [language, wrap, envVars]);
+  }, [language, wrap, envVars, query !== undefined]);
 
   useEffect(() => {
     if (language !== 'graphql') return;

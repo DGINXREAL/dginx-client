@@ -110,6 +110,8 @@ export function GraphqlPanel({ query, variables, onQueryChange, onVariablesChang
             language="json"
             wrap={wrap}
             envVars={envVars}
+            query={query}
+            schema={schema}
             placeholder='{ "id": 1 }'
           />
         </div>
