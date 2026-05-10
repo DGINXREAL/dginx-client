@@ -8,6 +8,11 @@ export interface VarDef {
   listInnerNonNull: boolean;
 }
 
+export type ScanCtx =
+  | { kind: 'top-key'; existingKeys: Set<string> }
+  | { kind: 'value'; varName: string }
+  | { kind: 'other' };
+
 const flattenType = (t: TypeNode): { typeName: string; nonNull: boolean; isList: boolean; listInnerNonNull: boolean } => {
   let nonNull = false;
   let isList = false;
@@ -46,4 +51,79 @@ export function extractVarDefs(query: string): VarDef[] | null {
   cache.q = query;
   cache.defs = defs;
   return defs;
+}
+
+interface Frame { container: '{' | '['; lastKey: string | null; afterColon: boolean; keys: Set<string> }
+
+export function scanCtx(doc: string, pos: number): ScanCtx {
+  const stack: Frame[] = [];
+  let inString = false;
+  let stringStart = -1;
+  let lastStringStart = -1;
+  let lastStringEnd = -1;
+  let stringIsValue = false;
+
+  const top = (): Frame | undefined => stack[stack.length - 1];
+
+  for (let i = 0; i < pos; i++) {
+    const ch = doc[i];
+    if (inString) {
+      if (ch === '\\') { i++; continue; }
+      if (ch === '"') {
+        inString = false;
+        lastStringStart = stringStart;
+        lastStringEnd = i;
+      }
+      continue;
+    }
+    if (ch === '"') {
+      inString = true;
+      stringStart = i;
+      stringIsValue = top()?.afterColon ?? false;
+      continue;
+    }
+    if (ch === '{' || ch === '[') {
+      stack.push({ container: ch, lastKey: null, afterColon: false, keys: new Set() });
+      continue;
+    }
+    if (ch === '}' || ch === ']') {
+      stack.pop();
+      continue;
+    }
+    if (ch === ':') {
+      const f = top();
+      if (f && f.container === '{') {
+        f.afterColon = true;
+        if (lastStringStart >= 0 && lastStringEnd >= 0) {
+          f.lastKey = doc.slice(lastStringStart + 1, lastStringEnd);
+        }
+      }
+      continue;
+    }
+    if (ch === ',') {
+      const f = top();
+      if (f) {
+        if (f.container === '{' && f.lastKey !== null) f.keys.add(f.lastKey);
+        f.afterColon = false;
+        f.lastKey = null;
+      }
+      continue;
+    }
+  }
+
+  // If cursor is inside an unclosed string and that string is a value, it's 'other'
+  if (inString && stringIsValue) return { kind: 'other' };
+
+  if (stack.length === 0) return { kind: 'top-key', existingKeys: new Set() };
+  if (stack.length > 1) return { kind: 'other' };
+  const f = stack[0];
+  if (f.container !== '{') return { kind: 'other' };
+
+  if (f.afterColon) {
+    if (f.lastKey === null) return { kind: 'other' };
+    // If still in string and it's a value, return 'other'
+    if (inString && stringIsValue) return { kind: 'other' };
+    return { kind: 'value', varName: f.lastKey };
+  }
+  return { kind: 'top-key', existingKeys: f.keys };
 }
