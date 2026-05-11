@@ -103,6 +103,10 @@ function CollapsibleType({ entry }: { entry: FilteredType }) {
     type.kind === 'INPUT_OBJECT' && Array.isArray((type as { inputFields?: unknown }).inputFields)
   ) || (
     type.kind === 'ENUM' && Array.isArray((type as { enumValues?: unknown }).enumValues)
+  ) || (
+    type.kind === 'UNION'
+      && Array.isArray((type as { possibleTypes?: unknown }).possibleTypes)
+      && (type as { possibleTypes: ReadonlyArray<unknown> }).possibleTypes.length > 0
   );
 
   return (
@@ -152,6 +156,25 @@ function CollapsibleType({ entry }: { entry: FilteredType }) {
                 <Highlighted text={v.name} query={query} />
               </div>
             ))}
+        </div>
+      )}
+      {open && type.kind === 'UNION' && (type as { possibleTypes?: ReadonlyArray<IntrospectionTypeRef> }).possibleTypes && (
+        <div>
+          {(type as { possibleTypes: ReadonlyArray<IntrospectionTypeRef> }).possibleTypes
+            .filter((pt) => 'name' in pt && typeof pt.name === 'string' && showChild(pt.name))
+            .map((pt) => {
+              const name = ('name' in pt && typeof pt.name === 'string') ? pt.name : '?';
+              return (
+                <div
+                  key={name}
+                  className="flex items-baseline gap-2 px-2 py-0.5 font-mono text-[11px]"
+                  style={{ paddingLeft: 12 + 8 }}
+                >
+                  <span className="text-muted-foreground">|</span>
+                  <span className="text-sky-500"><TypeRefNode typeRef={pt} /></span>
+                </div>
+              );
+            })}
         </div>
       )}
     </div>
