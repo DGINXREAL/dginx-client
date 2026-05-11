@@ -61,3 +61,61 @@ describe('filterSchema — empty query', () => {
     expect(r.queryFields?.map((f) => f.name)).toEqual(['me']);
   });
 });
+
+function input(name: string, fields: { name: string; type?: string }[] = []): IntrospectionType {
+  return {
+    kind: 'INPUT_OBJECT',
+    name,
+    inputFields: fields.map((f) => ({
+      name: f.name,
+      type: { kind: 'SCALAR', name: f.type ?? 'String' },
+    })),
+  } as unknown as IntrospectionType;
+}
+
+function enm(name: string, values: string[] = []): IntrospectionType {
+  return {
+    kind: 'ENUM',
+    name,
+    enumValues: values.map((v) => ({ name: v, isDeprecated: false, deprecationReason: null })),
+  } as unknown as IntrospectionType;
+}
+
+function scalar(name: string): IntrospectionType {
+  return { kind: 'SCALAR', name } as unknown as IntrospectionType;
+}
+
+describe('filterSchema — type name matches', () => {
+  it('matches object types by name (case-insensitive substring)', () => {
+    const schema = makeSchema([obj('User'), obj('Post'), obj('UserProfile')]);
+    const r = filterSchema(schema, 'user');
+    expect(r.active).toBe(true);
+    expect(r.objectTypes.map((t) => t.type.name)).toEqual(['User', 'UserProfile']);
+    expect(r.objectTypes.every((t) => t.visibleChildren === null)).toBe(true);
+  });
+
+  it('matches input types by name', () => {
+    const schema = makeSchema([input('OrderInput'), input('UserInput'), input('Foo')]);
+    const r = filterSchema(schema, 'input');
+    expect(r.inputTypes.map((t) => t.type.name)).toEqual(['OrderInput', 'UserInput']);
+  });
+
+  it('matches enum types by name', () => {
+    const schema = makeSchema([enm('Color'), enm('Status')]);
+    const r = filterSchema(schema, 'color');
+    expect(r.enumTypes.map((t) => t.type.name)).toEqual(['Color']);
+  });
+
+  it('matches scalar types by name', () => {
+    const schema = makeSchema([scalar('DateTime'), scalar('JSON'), scalar('URL')]);
+    const r = filterSchema(schema, 'date');
+    expect(r.scalarTypes.map((t) => t.name)).toEqual(['DateTime']);
+  });
+
+  it('a name-matched type carries visibleChildren: null', () => {
+    const schema = makeSchema([obj('User', [{ name: 'id' }, { name: 'email' }])]);
+    const r = filterSchema(schema, 'user');
+    expect(r.objectTypes).toHaveLength(1);
+    expect(r.objectTypes[0]?.visibleChildren).toBeNull();
+  });
+});

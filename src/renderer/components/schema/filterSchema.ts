@@ -96,19 +96,43 @@ export function filterSchema(introspection: IntrospectionQuery, query: string): 
     };
   }
 
-  // Active-query branch will be implemented in subsequent tasks.
-  // Placeholder: return empty filtered result so we can iterate task by task.
+  const matches = (name: string) => name.toLowerCase().includes(normalized);
+
+  const filterByName = <T extends IntrospectionType>(types: ReadonlyArray<T>): T[] =>
+    types.filter((t) => matches(t.name));
+
+  const wrap = (types: ReadonlyArray<IntrospectionType>): FilteredType[] =>
+    types.map((type) => ({ type, visibleChildren: null }));
+
+  const matchedObjectsByName = filterByName(objectTypesAll);
+  const matchedInputsByName = filterByName(inputTypesAll);
+  const matchedEnumsByName = filterByName(enumTypesAll);
+  const matchedScalars = filterByName(scalarTypesAll);
+
+  const forceSections = new Set<Section>();
+  const forceTypes = new Set<string>();
+  if (matchedObjectsByName.length) forceSections.add('objects');
+  if (matchedInputsByName.length) forceSections.add('inputs');
+  if (matchedEnumsByName.length) forceSections.add('enums');
+  if (matchedScalars.length) forceSections.add('scalars');
+
+  const hasAnyMatch =
+    matchedObjectsByName.length +
+      matchedInputsByName.length +
+      matchedEnumsByName.length +
+      matchedScalars.length > 0;
+
   return {
     queryFields: null,
     mutationFields: null,
     subscriptionFields: null,
-    objectTypes: [],
-    inputTypes: [],
-    enumTypes: [],
-    scalarTypes: [],
+    objectTypes: wrap(matchedObjectsByName),
+    inputTypes: wrap(matchedInputsByName),
+    enumTypes: wrap(matchedEnumsByName),
+    scalarTypes: matchedScalars,
     typeToSection,
-    forceExpanded: { sections: new Set(), types: new Set() },
-    hasAnyMatch: false,
+    forceExpanded: { sections: forceSections, types: forceTypes },
+    hasAnyMatch,
     active: true,
   };
 }
