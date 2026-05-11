@@ -1,6 +1,8 @@
+import { useState } from 'react';
 import { Loader2, RefreshCw, X, AlertCircle } from 'lucide-react';
 import type { IntrospectionQuery } from 'graphql';
 import { SchemaTree } from './SchemaTree';
+import { SchemaSearchInput } from './SchemaSearchInput';
 
 interface Props {
   status: 'idle' | 'loading' | 'ready' | 'error';
@@ -11,6 +13,8 @@ interface Props {
 }
 
 export function SchemaPanel({ status, introspection, error, onRefresh, onClose }: Props) {
+  const [query, setQuery] = useState('');
+
   return (
     <aside className="flex h-full w-full flex-col bg-background">
       <header className="flex h-9 shrink-0 items-center justify-between border-b border-border px-3 text-xs">
@@ -39,6 +43,9 @@ export function SchemaPanel({ status, introspection, error, onRefresh, onClose }
           </button>
         </div>
       </header>
+      {status === 'ready' && introspection && (
+        <SchemaSearchInput value={query} onChange={setQuery} />
+      )}
       <div className="flex-1 overflow-auto">
         {status === 'loading' && (
           <div className="flex items-center justify-center gap-2 p-4 text-xs text-muted-foreground">
@@ -55,7 +62,7 @@ export function SchemaPanel({ status, introspection, error, onRefresh, onClose }
           <div className="p-3 text-xs text-muted-foreground">Enter a URL to load the schema.</div>
         )}
         {status === 'ready' && introspection && (
-          <SchemaTree introspection={introspection} />
+          <SchemaTree introspection={introspection} query={query} />
         )}
       </div>
     </aside>

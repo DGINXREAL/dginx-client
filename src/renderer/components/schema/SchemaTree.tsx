@@ -2,18 +2,19 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import type { IntrospectionQuery, IntrospectionType, IntrospectionField, IntrospectionInputValue, IntrospectionTypeRef } from 'graphql';
 import { cn } from '@/renderer/lib/cn';
-
-type SectionKey = 'queries' | 'mutations' | 'subscriptions' | 'objects' | 'inputs' | 'enums' | 'scalars';
+import { filterSchema, type Section as SectionKey, type FilteredType } from './filterSchema';
+import { Highlighted } from './highlight';
 
 interface SchemaNavContextValue {
-  expandedTypes: Set<string>;
+  isTypeExpanded: (name: string) => boolean;
   setTypeExpanded: (name: string, value: boolean) => void;
-  expandedSections: Set<SectionKey>;
+  isSectionExpanded: (key: SectionKey) => boolean;
   setSectionExpanded: (key: SectionKey, value: boolean) => void;
   highlightedType: string | null;
   navigateTo: (name: string) => void;
   registerTypeRef: (name: string, el: HTMLElement | null) => void;
-  typeToSection: Map<string, SectionKey>;
+  typeToSection: ReadonlyMap<string, SectionKey>;
+  query: string;
 }
 
 const SchemaNavContext = createContext<SchemaNavContextValue | null>(null);
@@ -66,13 +67,14 @@ function ArgsList({ args }: { args: ReadonlyArray<IntrospectionInputValue> }) {
 }
 
 function FieldRow({ field, depth }: { field: IntrospectionField; depth: number }) {
+  const { query } = useSchemaNav();
   return (
     <div
       className="flex items-baseline gap-2 px-2 py-0.5 font-mono text-[11px]"
       style={{ paddingLeft: depth * 12 + 8 }}
     >
       <span className="text-foreground">
-        {field.name}
+        <Highlighted text={field.name} query={query} />
         <ArgsList args={field.args} />
       </span>
       <span className="text-muted-foreground">:</span>
@@ -83,14 +85,17 @@ function FieldRow({ field, depth }: { field: IntrospectionField; depth: number }
   );
 }
 
-function CollapsibleType({ type }: { type: IntrospectionType }) {
-  const { expandedTypes, setTypeExpanded, highlightedType, registerTypeRef } = useSchemaNav();
-  const open = expandedTypes.has(type.name);
+function CollapsibleType({ entry }: { entry: FilteredType }) {
+  const { type, visibleChildren } = entry;
+  const { isTypeExpanded, setTypeExpanded, highlightedType, registerTypeRef, query } = useSchemaNav();
+  const open = isTypeExpanded(type.name);
   const isHighlighted = highlightedType === type.name;
 
   const setRef = useCallback((el: HTMLDivElement | null) => {
     registerTypeRef(type.name, el);
   }, [type.name, registerTypeRef]);
+
+  const showChild = (name: string) => visibleChildren === null || visibleChildren.has(name);
 
   const hasFields = (
     (type.kind === 'OBJECT' || type.kind === 'INTERFACE') && Array.isArray(type.fields) && type.fields.length > 0
@@ -118,31 +123,35 @@ function CollapsibleType({ type }: { type: IntrospectionType }) {
           ? (open ? <ChevronDown className="h-3 w-3" /> : <ChevronRight className="h-3 w-3" />)
           : <span className="inline-block w-3" />}
         <span className="text-amber-500">{type.kind.toLowerCase()}</span>
-        <span className="text-foreground">{type.name}</span>
+        <span className="text-foreground"><Highlighted text={type.name} query={query} /></span>
       </button>
       {open && (type.kind === 'OBJECT' || type.kind === 'INTERFACE') && type.fields && (
         <div>
-          {type.fields.map((f) => <FieldRow key={f.name} field={f} depth={1} />)}
+          {type.fields.filter((f) => showChild(f.name)).map((f) => <FieldRow key={f.name} field={f} depth={1} />)}
         </div>
       )}
       {open && type.kind === 'INPUT_OBJECT' && (type as { inputFields?: ReadonlyArray<IntrospectionInputValue> }).inputFields && (
         <div>
-          {(type as { inputFields: ReadonlyArray<IntrospectionInputValue> }).inputFields.map((f) => (
-            <div key={f.name} className="flex items-baseline gap-2 px-2 py-0.5 font-mono text-[11px]" style={{ paddingLeft: 12 + 8 }}>
-              <span>{f.name}</span>
-              <span className="text-muted-foreground">:</span>
-              <span className="text-sky-500"><TypeRefNode typeRef={f.type} /></span>
-            </div>
-          ))}
+          {(type as { inputFields: ReadonlyArray<IntrospectionInputValue> }).inputFields
+            .filter((f) => showChild(f.name))
+            .map((f) => (
+              <div key={f.name} className="flex items-baseline gap-2 px-2 py-0.5 font-mono text-[11px]" style={{ paddingLeft: 12 + 8 }}>
+                <span><Highlighted text={f.name} query={query} /></span>
+                <span className="text-muted-foreground">:</span>
+                <span className="text-sky-500"><TypeRefNode typeRef={f.type} /></span>
+              </div>
+            ))}
         </div>
       )}
       {open && type.kind === 'ENUM' && (type as { enumValues?: ReadonlyArray<{ name: string }> }).enumValues && (
         <div>
-          {(type as { enumValues: ReadonlyArray<{ name: string }> }).enumValues.map((v) => (
-            <div key={v.name} className="px-2 py-0.5 font-mono text-[11px] text-violet-500" style={{ paddingLeft: 12 + 8 }}>
-              {v.name}
-            </div>
-          ))}
+          {(type as { enumValues: ReadonlyArray<{ name: string }> }).enumValues
+            .filter((v) => showChild(v.name))
+            .map((v) => (
+              <div key={v.name} className="px-2 py-0.5 font-mono text-[11px] text-violet-500" style={{ paddingLeft: 12 + 8 }}>
+                <Highlighted text={v.name} query={query} />
+              </div>
+            ))}
         </div>
       )}
     </div>
@@ -150,7 +159,7 @@ function CollapsibleType({ type }: { type: IntrospectionType }) {
 }
 
 function ScalarRow({ type }: { type: IntrospectionType }) {
-  const { highlightedType, registerTypeRef } = useSchemaNav();
+  const { highlightedType, registerTypeRef, query } = useSchemaNav();
   const isHighlighted = highlightedType === type.name;
   const setRef = useCallback((el: HTMLDivElement | null) => {
     registerTypeRef(type.name, el);
@@ -164,14 +173,14 @@ function ScalarRow({ type }: { type: IntrospectionType }) {
       )}
     >
       <span className="text-amber-500">scalar </span>
-      {type.name}
+      <Highlighted text={type.name} query={query} />
     </div>
   );
 }
 
 function Section({ sectionKey, title, children }: { sectionKey: SectionKey; title: string; children: React.ReactNode }) {
-  const { expandedSections, setSectionExpanded } = useSchemaNav();
-  const open = expandedSections.has(sectionKey);
+  const { isSectionExpanded, setSectionExpanded } = useSchemaNav();
+  const open = isSectionExpanded(sectionKey);
   return (
     <div className="border-b border-border">
       <button
@@ -189,54 +198,24 @@ function Section({ sectionKey, title, children }: { sectionKey: SectionKey; titl
 
 interface Props {
   introspection: IntrospectionQuery;
+  query: string;
 }
 
-export function SchemaTree({ introspection }: Props) {
-  const schema = introspection.__schema;
-
-  const derived = useMemo(() => {
-    const queryName = schema.queryType?.name;
-    const mutationName = schema.mutationType?.name;
-    const subscriptionName = schema.subscriptionType?.name;
-
-    const findType = (name: string | undefined) =>
-      name ? schema.types.find((t) => t.name === name) : undefined;
-
-    const queryType = findType(queryName);
-    const mutationType = findType(mutationName);
-    const subscriptionType = findType(subscriptionName);
-
-    const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name);
-
-    const sortedFields = (t: IntrospectionType | undefined): ReadonlyArray<IntrospectionField> | null =>
-      t?.kind === 'OBJECT' && t.fields ? [...t.fields].sort(byName) : null;
-
-    const queryFields = sortedFields(queryType);
-    const mutationFields = sortedFields(mutationType);
-    const subscriptionFields = sortedFields(subscriptionType);
-
-    const userTypes = schema.types.filter(
-      (t) =>
-        !t.name.startsWith('__') &&
-        t.name !== queryName &&
-        t.name !== mutationName &&
-        t.name !== subscriptionName,
-    );
-    const objectTypes = userTypes.filter((t) => t.kind === 'OBJECT' || t.kind === 'INTERFACE' || t.kind === 'UNION').sort(byName);
-    const inputTypes = userTypes.filter((t) => t.kind === 'INPUT_OBJECT').sort(byName);
-    const enumTypes = userTypes.filter((t) => t.kind === 'ENUM').sort(byName);
-    const scalarTypes = userTypes.filter((t) => t.kind === 'SCALAR').sort(byName);
-
-    const typeToSection = new Map<string, SectionKey>();
-    objectTypes.forEach((t) => typeToSection.set(t.name, 'objects'));
-    inputTypes.forEach((t) => typeToSection.set(t.name, 'inputs'));
-    enumTypes.forEach((t) => typeToSection.set(t.name, 'enums'));
-    scalarTypes.forEach((t) => typeToSection.set(t.name, 'scalars'));
-
-    return { queryFields, mutationFields, subscriptionFields, objectTypes, inputTypes, enumTypes, scalarTypes, typeToSection };
-  }, [schema]);
-
-  const { queryFields, mutationFields, subscriptionFields, objectTypes, inputTypes, enumTypes, scalarTypes, typeToSection } = derived;
+export function SchemaTree({ introspection, query }: Props) {
+  const filtered = useMemo(() => filterSchema(introspection, query), [introspection, query]);
+  const {
+    queryFields,
+    mutationFields,
+    subscriptionFields,
+    objectTypes,
+    inputTypes,
+    enumTypes,
+    scalarTypes,
+    typeToSection,
+    forceExpanded,
+    hasAnyMatch,
+    active,
+  } = filtered;
 
   const [expandedTypes, setExpandedTypes] = useState<Set<string>>(() => new Set());
   const [expandedSections, setExpandedSections] = useState<Set<SectionKey>>(
@@ -263,6 +242,18 @@ export function SchemaTree({ introspection }: Props) {
       return next;
     });
   }, []);
+
+  const isTypeExpanded = useCallback(
+    (name: string) =>
+      active ? (forceExpanded.types.has(name) || expandedTypes.has(name)) : expandedTypes.has(name),
+    [active, forceExpanded, expandedTypes],
+  );
+
+  const isSectionExpanded = useCallback(
+    (key: SectionKey) =>
+      active ? (forceExpanded.sections.has(key) || expandedSections.has(key)) : expandedSections.has(key),
+    [active, forceExpanded, expandedSections],
+  );
 
   const registerTypeRef = useCallback((name: string, el: HTMLElement | null) => {
     if (el) typeRefsRef.current.set(name, el);
@@ -299,47 +290,56 @@ export function SchemaTree({ introspection }: Props) {
   }, []);
 
   const ctxValue = useMemo<SchemaNavContextValue>(() => ({
-    expandedTypes,
+    isTypeExpanded,
     setTypeExpanded,
-    expandedSections,
+    isSectionExpanded,
     setSectionExpanded,
     highlightedType,
     navigateTo,
     registerTypeRef,
     typeToSection,
-  }), [expandedTypes, setTypeExpanded, expandedSections, setSectionExpanded, highlightedType, navigateTo, registerTypeRef, typeToSection]);
+    query,
+  }), [isTypeExpanded, setTypeExpanded, isSectionExpanded, setSectionExpanded, highlightedType, navigateTo, registerTypeRef, typeToSection, query]);
+
+  if (active && !hasAnyMatch) {
+    return (
+      <div className="p-3 text-xs text-muted-foreground">
+        No matches for "{query.trim()}".
+      </div>
+    );
+  }
 
   return (
     <SchemaNavContext.Provider value={ctxValue}>
       <div className="text-xs">
-        {queryFields && (
+        {queryFields && queryFields.length > 0 && (
           <Section sectionKey="queries" title={`Queries (${queryFields.length})`}>
             {queryFields.map((f) => <FieldRow key={f.name} field={f} depth={0} />)}
           </Section>
         )}
-        {mutationFields && (
+        {mutationFields && mutationFields.length > 0 && (
           <Section sectionKey="mutations" title={`Mutations (${mutationFields.length})`}>
             {mutationFields.map((f) => <FieldRow key={f.name} field={f} depth={0} />)}
           </Section>
         )}
-        {subscriptionFields && (
+        {subscriptionFields && subscriptionFields.length > 0 && (
           <Section sectionKey="subscriptions" title={`Subscriptions (${subscriptionFields.length})`}>
             {subscriptionFields.map((f) => <FieldRow key={f.name} field={f} depth={0} />)}
           </Section>
         )}
         {objectTypes.length > 0 && (
           <Section sectionKey="objects" title={`Types (${objectTypes.length})`}>
-            {objectTypes.map((t) => <CollapsibleType key={t.name} type={t} />)}
+            {objectTypes.map((t) => <CollapsibleType key={t.type.name} entry={t} />)}
           </Section>
         )}
         {inputTypes.length > 0 && (
           <Section sectionKey="inputs" title={`Inputs (${inputTypes.length})`}>
-            {inputTypes.map((t) => <CollapsibleType key={t.name} type={t} />)}
+            {inputTypes.map((t) => <CollapsibleType key={t.type.name} entry={t} />)}
           </Section>
         )}
         {enumTypes.length > 0 && (
           <Section sectionKey="enums" title={`Enums (${enumTypes.length})`}>
-            {enumTypes.map((t) => <CollapsibleType key={t.name} type={t} />)}
+            {enumTypes.map((t) => <CollapsibleType key={t.type.name} entry={t} />)}
           </Section>
         )}
         {scalarTypes.length > 0 && (
