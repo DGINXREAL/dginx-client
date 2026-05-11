@@ -237,3 +237,41 @@ describe('filterSchema — root operation fields', () => {
     expect(r.subscriptionFields).toBeNull();
   });
 });
+
+describe('filterSchema — edge cases', () => {
+  it('returns empty sections and hasAnyMatch=false when nothing matches', () => {
+    const schema = makeSchema([obj('User'), input('OrderInput'), enm('Color', ['RED'])]);
+    const r = filterSchema(schema, 'xyzzy');
+    expect(r.active).toBe(true);
+    expect(r.objectTypes).toEqual([]);
+    expect(r.inputTypes).toEqual([]);
+    expect(r.enumTypes).toEqual([]);
+    expect(r.scalarTypes).toEqual([]);
+    expect(r.queryFields).toBeNull();
+    expect(r.hasAnyMatch).toBe(false);
+    expect(r.forceExpanded.sections.size).toBe(0);
+  });
+
+  it('matching is case-insensitive in both directions', () => {
+    const schema = makeSchema([obj('UserProfile', [{ name: 'createdAt' }])]);
+    const upper = filterSchema(schema, 'USER');
+    const lower = filterSchema(schema, 'user');
+    expect(upper.objectTypes.map((t) => t.type.name)).toEqual(['UserProfile']);
+    expect(lower.objectTypes.map((t) => t.type.name)).toEqual(['UserProfile']);
+  });
+
+  it('descendant match across multiple sections populates all relevant forceExpanded entries', () => {
+    const schema = makeSchema(
+      [
+        obj('Query', [{ name: 'getThing' }]),
+        obj('Thing', [{ name: 'thingId' }]),
+        input('ThingInput', [{ name: 'thingId' }]),
+      ],
+      { query: 'Query' },
+    );
+    const r = filterSchema(schema, 'thing');
+    expect(r.forceExpanded.sections.has('queries')).toBe(true);
+    expect(r.forceExpanded.sections.has('objects')).toBe(true);
+    expect(r.forceExpanded.sections.has('inputs')).toBe(true);
+  });
+});
