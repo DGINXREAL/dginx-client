@@ -122,14 +122,34 @@ export function filterSchema(introspection: IntrospectionQuery, query: string): 
   }
   if (filteredObjects.length) forceSections.add('objects');
 
-  const filteredInputs = inputTypesAll
-    .filter((t) => matches(t.name))
-    .map<FilteredType>((type) => ({ type, visibleChildren: null }));
+  const filteredInputs: FilteredType[] = [];
+  for (const type of inputTypesAll) {
+    const nameMatch = matches(type.name);
+    const inputFields = (type as { inputFields?: ReadonlyArray<IntrospectionInputValue> }).inputFields ?? [];
+    const childMatches = matchedNameSet(inputFields);
+    if (nameMatch) {
+      filteredInputs.push({ type, visibleChildren: null });
+      if (childMatches.size > 0) forceTypes.add(type.name);
+    } else if (childMatches.size > 0) {
+      filteredInputs.push({ type, visibleChildren: childMatches });
+      forceTypes.add(type.name);
+    }
+  }
   if (filteredInputs.length) forceSections.add('inputs');
 
-  const filteredEnums = enumTypesAll
-    .filter((t) => matches(t.name))
-    .map<FilteredType>((type) => ({ type, visibleChildren: null }));
+  const filteredEnums: FilteredType[] = [];
+  for (const type of enumTypesAll) {
+    const nameMatch = matches(type.name);
+    const enumValues = (type as { enumValues?: ReadonlyArray<{ name: string }> }).enumValues ?? [];
+    const childMatches = matchedNameSet(enumValues);
+    if (nameMatch) {
+      filteredEnums.push({ type, visibleChildren: null });
+      if (childMatches.size > 0) forceTypes.add(type.name);
+    } else if (childMatches.size > 0) {
+      filteredEnums.push({ type, visibleChildren: childMatches });
+      forceTypes.add(type.name);
+    }
+  }
   if (filteredEnums.length) forceSections.add('enums');
 
   const filteredScalars = scalarTypesAll.filter((t) => matches(t.name));

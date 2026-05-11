@@ -161,3 +161,41 @@ describe('filterSchema — descendant match (object fields)', () => {
     expect(r.objectTypes.map((t) => t.type.name)).toEqual(['SearchResult']);
   });
 });
+
+describe('filterSchema — descendant match (inputs and enums)', () => {
+  it('includes an input type when one of its input fields matches', () => {
+    const schema = makeSchema([
+      input('OrderInput', [{ name: 'productId' }, { name: 'quantity' }]),
+    ]);
+    const r = filterSchema(schema, 'quantity');
+    expect(r.inputTypes).toHaveLength(1);
+    expect(r.inputTypes[0]?.visibleChildren).toEqual(new Set(['quantity']));
+    expect(r.forceExpanded.types.has('OrderInput')).toBe(true);
+    expect(r.forceExpanded.sections.has('inputs')).toBe(true);
+  });
+
+  it('includes an enum when one of its values matches', () => {
+    const schema = makeSchema([enm('Status', ['PENDING', 'CANCELLED', 'DELIVERED'])]);
+    const r = filterSchema(schema, 'cancel');
+    expect(r.enumTypes).toHaveLength(1);
+    expect(r.enumTypes[0]?.visibleChildren).toEqual(new Set(['CANCELLED']));
+    expect(r.forceExpanded.types.has('Status')).toBe(true);
+  });
+
+  it('name-matched input keeps visibleChildren: null even if input fields also match', () => {
+    const schema = makeSchema([input('UserInput', [{ name: 'username' }])]);
+    const r = filterSchema(schema, 'user');
+    expect(r.inputTypes[0]?.visibleChildren).toBeNull();
+  });
+
+  it('descendant-only enum match preserves name-match for other enums', () => {
+    const schema = makeSchema([
+      enm('Status', ['PENDING']),
+      enm('PendingFlag', ['ON', 'OFF']),
+    ]);
+    const r = filterSchema(schema, 'pending');
+    const byNameMap = new Map(r.enumTypes.map((t) => [t.type.name, t]));
+    expect(byNameMap.get('Status')?.visibleChildren).toEqual(new Set(['PENDING']));
+    expect(byNameMap.get('PendingFlag')?.visibleChildren).toBeNull();
+  });
+});
