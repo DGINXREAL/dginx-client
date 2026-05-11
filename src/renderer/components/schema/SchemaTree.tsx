@@ -243,10 +243,16 @@ export function SchemaTree({ introspection, query }: Props) {
     });
   }, []);
 
+  const normalizedQuery = query.trim().toLowerCase();
+
   const isTypeExpanded = useCallback(
     (name: string) =>
-      active ? (forceExpanded.types.has(name) || expandedTypes.has(name)) : expandedTypes.has(name),
-    [active, forceExpanded, expandedTypes],
+      active
+        ? (forceExpanded.types.has(name)
+            || name.toLowerCase().includes(normalizedQuery)
+            || expandedTypes.has(name))
+        : expandedTypes.has(name),
+    [active, forceExpanded, expandedTypes, normalizedQuery],
   );
 
   const isSectionExpanded = useCallback(
