@@ -119,3 +119,45 @@ describe('filterSchema — type name matches', () => {
     expect(r.objectTypes[0]?.visibleChildren).toBeNull();
   });
 });
+
+describe('filterSchema — descendant match (object fields)', () => {
+  it('includes a type when one of its fields matches; visibleChildren contains only matches', () => {
+    const schema = makeSchema([
+      obj('User', [{ name: 'id' }, { name: 'email' }, { name: 'name' }]),
+    ]);
+    const r = filterSchema(schema, 'email');
+    expect(r.objectTypes).toHaveLength(1);
+    const u = r.objectTypes[0]!;
+    expect(u.type.name).toBe('User');
+    expect(u.visibleChildren).toEqual(new Set(['email']));
+  });
+
+  it('a name-matched type retains visibleChildren: null even if children also match', () => {
+    const schema = makeSchema([
+      obj('User', [{ name: 'id' }, { name: 'username' }]),
+    ]);
+    const r = filterSchema(schema, 'user');
+    expect(r.objectTypes).toHaveLength(1);
+    expect(r.objectTypes[0]?.visibleChildren).toBeNull();
+  });
+
+  it('descendant-only match adds the type to forceExpanded.types', () => {
+    const schema = makeSchema([
+      obj('User', [{ name: 'email' }]),
+    ]);
+    const r = filterSchema(schema, 'email');
+    expect(r.forceExpanded.types.has('User')).toBe(true);
+    expect(r.forceExpanded.sections.has('objects')).toBe(true);
+  });
+
+  it('UNION types only match by name (no descent attempted)', () => {
+    const union = {
+      kind: 'UNION',
+      name: 'SearchResult',
+      possibleTypes: [{ kind: 'OBJECT', name: 'User' }, { kind: 'OBJECT', name: 'Post' }],
+    } as unknown as IntrospectionType;
+    const schema = makeSchema([union, obj('User'), obj('Post')]);
+    const r = filterSchema(schema, 'searchresult');
+    expect(r.objectTypes.map((t) => t.type.name)).toEqual(['SearchResult']);
+  });
+});

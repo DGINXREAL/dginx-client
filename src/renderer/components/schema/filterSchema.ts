@@ -98,38 +98,54 @@ export function filterSchema(introspection: IntrospectionQuery, query: string): 
 
   const matches = (name: string) => name.toLowerCase().includes(normalized);
 
-  const filterByName = <T extends IntrospectionType>(types: ReadonlyArray<T>): T[] =>
-    types.filter((t) => matches(t.name));
-
-  const wrap = (types: ReadonlyArray<IntrospectionType>): FilteredType[] =>
-    types.map((type) => ({ type, visibleChildren: null }));
-
-  const matchedObjectsByName = filterByName(objectTypesAll);
-  const matchedInputsByName = filterByName(inputTypesAll);
-  const matchedEnumsByName = filterByName(enumTypesAll);
-  const matchedScalars = filterByName(scalarTypesAll);
-
   const forceSections = new Set<Section>();
   const forceTypes = new Set<string>();
-  if (matchedObjectsByName.length) forceSections.add('objects');
-  if (matchedInputsByName.length) forceSections.add('inputs');
-  if (matchedEnumsByName.length) forceSections.add('enums');
-  if (matchedScalars.length) forceSections.add('scalars');
+
+  const matchedNameSet = <T extends { name: string }>(arr: ReadonlyArray<T>): Set<string> => {
+    const out = new Set<string>();
+    for (const x of arr) if (matches(x.name)) out.add(x.name);
+    return out;
+  };
+
+  const filteredObjects: FilteredType[] = [];
+  for (const type of objectTypesAll) {
+    const nameMatch = matches(type.name);
+    const fields = (type.kind === 'OBJECT' || type.kind === 'INTERFACE') ? type.fields : null;
+    const childMatches = fields ? matchedNameSet(fields) : new Set<string>();
+    if (nameMatch) {
+      filteredObjects.push({ type, visibleChildren: null });
+      if (childMatches.size > 0) forceTypes.add(type.name);
+    } else if (childMatches.size > 0) {
+      filteredObjects.push({ type, visibleChildren: childMatches });
+      forceTypes.add(type.name);
+    }
+  }
+  if (filteredObjects.length) forceSections.add('objects');
+
+  const filteredInputs = inputTypesAll
+    .filter((t) => matches(t.name))
+    .map<FilteredType>((type) => ({ type, visibleChildren: null }));
+  if (filteredInputs.length) forceSections.add('inputs');
+
+  const filteredEnums = enumTypesAll
+    .filter((t) => matches(t.name))
+    .map<FilteredType>((type) => ({ type, visibleChildren: null }));
+  if (filteredEnums.length) forceSections.add('enums');
+
+  const filteredScalars = scalarTypesAll.filter((t) => matches(t.name));
+  if (filteredScalars.length) forceSections.add('scalars');
 
   const hasAnyMatch =
-    matchedObjectsByName.length +
-      matchedInputsByName.length +
-      matchedEnumsByName.length +
-      matchedScalars.length > 0;
+    filteredObjects.length + filteredInputs.length + filteredEnums.length + filteredScalars.length > 0;
 
   return {
     queryFields: null,
     mutationFields: null,
     subscriptionFields: null,
-    objectTypes: wrap(matchedObjectsByName),
-    inputTypes: wrap(matchedInputsByName),
-    enumTypes: wrap(matchedEnumsByName),
-    scalarTypes: matchedScalars,
+    objectTypes: filteredObjects,
+    inputTypes: filteredInputs,
+    enumTypes: filteredEnums,
+    scalarTypes: filteredScalars,
     typeToSection,
     forceExpanded: { sections: forceSections, types: forceTypes },
     hasAnyMatch,
