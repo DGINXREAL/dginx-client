@@ -155,13 +155,33 @@ export function filterSchema(introspection: IntrospectionQuery, query: string): 
   const filteredScalars = scalarTypesAll.filter((t) => matches(t.name));
   if (filteredScalars.length) forceSections.add('scalars');
 
+  const filterRoot = (
+    all: ReadonlyArray<IntrospectionField> | null,
+    section: Section,
+  ): ReadonlyArray<IntrospectionField> | null => {
+    if (all === null) return null;
+    const filtered = all.filter((f) => matches(f.name));
+    if (filtered.length) forceSections.add(section);
+    return filtered;
+  };
+
+  const queryFields = filterRoot(queryFieldsAll, 'queries');
+  const mutationFields = filterRoot(mutationFieldsAll, 'mutations');
+  const subscriptionFields = filterRoot(subscriptionFieldsAll, 'subscriptions');
+
   const hasAnyMatch =
-    filteredObjects.length + filteredInputs.length + filteredEnums.length + filteredScalars.length > 0;
+    (queryFields?.length ?? 0) +
+      (mutationFields?.length ?? 0) +
+      (subscriptionFields?.length ?? 0) +
+      filteredObjects.length +
+      filteredInputs.length +
+      filteredEnums.length +
+      filteredScalars.length > 0;
 
   return {
-    queryFields: null,
-    mutationFields: null,
-    subscriptionFields: null,
+    queryFields,
+    mutationFields,
+    subscriptionFields,
     objectTypes: filteredObjects,
     inputTypes: filteredInputs,
     enumTypes: filteredEnums,

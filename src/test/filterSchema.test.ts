@@ -199,3 +199,41 @@ describe('filterSchema — descendant match (inputs and enums)', () => {
     expect(byNameMap.get('PendingFlag')?.visibleChildren).toBeNull();
   });
 });
+
+describe('filterSchema — root operation fields', () => {
+  it('filters Query root fields by field name', () => {
+    const schema = makeSchema(
+      [obj('Query', [{ name: 'me' }, { name: 'user' }, { name: 'posts' }])],
+      { query: 'Query' },
+    );
+    const r = filterSchema(schema, 'user');
+    expect(r.queryFields?.map((f) => f.name)).toEqual(['user']);
+    expect(r.forceExpanded.sections.has('queries')).toBe(true);
+  });
+
+  it('filters Mutation and Subscription roots independently', () => {
+    const schema = makeSchema(
+      [
+        obj('Query', [{ name: 'me' }]),
+        obj('Mutation', [{ name: 'createUser' }, { name: 'deletePost' }]),
+        obj('Subscription', [{ name: 'userUpdated' }]),
+      ],
+      { query: 'Query', mutation: 'Mutation', subscription: 'Subscription' },
+    );
+    const r = filterSchema(schema, 'user');
+    expect(r.queryFields).toEqual([]);
+    expect(r.mutationFields?.map((f) => f.name)).toEqual(['createUser']);
+    expect(r.subscriptionFields?.map((f) => f.name)).toEqual(['userUpdated']);
+    expect(r.forceExpanded.sections.has('mutations')).toBe(true);
+    expect(r.forceExpanded.sections.has('subscriptions')).toBe(true);
+    expect(r.forceExpanded.sections.has('queries')).toBe(false);
+  });
+
+  it('returns null root field arrays when the schema has no root operation type', () => {
+    const schema = makeSchema([obj('User')]);
+    const r = filterSchema(schema, 'user');
+    expect(r.queryFields).toBeNull();
+    expect(r.mutationFields).toBeNull();
+    expect(r.subscriptionFields).toBeNull();
+  });
+});
